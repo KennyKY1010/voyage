@@ -106,7 +106,7 @@
 
             <div class="min-w-0">
                 <div class="flex items-center gap-2">
-                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-blue-600 dark:text-blue-400">VOYAGE v3.3</span>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-blue-600 dark:text-blue-400">VOYAGE v3.4</span>
                     <span id="offline-pill" class="hidden text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400">離線閱讀中</span>
                 </div>
                 <h1 id="header-trip-title" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
@@ -149,7 +149,7 @@
                 </button>
             </div>
 
-            <!-- 1. 外觀主題切換 (純黑 Dark Mode 放喺呢度！) -->
+            <!-- 1. 外觀主題切換 (純黑 Dark Mode) -->
             <div class="space-y-2">
                 <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">外觀主題</div>
                 <div class="grid grid-cols-2 gap-2 bg-slate-100 dark:bg-oled-bg p-1 rounded-xl border border-transparent dark:border-oled-border">
@@ -227,7 +227,7 @@
             <div id="vector-fallback-map" class="hidden absolute inset-0 z-[5] bg-slate-100 dark:bg-zinc-950 flex items-center justify-center p-4">
                 <svg id="vector-route-svg" class="w-full h-full" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid meet"></svg>
                 <div class="absolute bottom-14 left-3 text-[10px] font-semibold text-slate-500 dark:text-zinc-400 bg-white/90 dark:bg-black/80 px-2.5 py-1 rounded-lg border border-slate-200/60 dark:border-zinc-800">
-                    矢量路線模式（預覽沙盒或離線時自動啟用）
+                    矢量路線模式（離線或受限環境時自動啟用）
                 </div>
             </div>
 
@@ -247,19 +247,6 @@
                         <i id="map-resize-icon" class="ph-bold ph-arrows-out-simple text-sm"></i>
                     </button>
                 </div>
-            </div>
-
-            <!-- 地圖頂部浮動控制列 -->
-            <div class="absolute top-3 left-3 right-3 z-[400] flex items-center justify-between gap-2 pointer-events-none">
-                <div class="pointer-events-auto inline-flex items-center gap-1.5 bg-white/95 dark:bg-oled-card/95 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-md border border-slate-200/80 dark:border-oled-border text-[11px] font-bold text-slate-800 dark:text-zinc-100">
-                    <i class="ph-fill ph-path text-blue-600 dark:text-blue-400 text-sm"></i>
-                    <span id="map-day-badge">Day 1 全日路線總覽</span>
-                </div>
-
-                <!-- 手機版展開/收合地圖高度掣 -->
-                <button onclick="toggleMapSize()" class="lg:hidden pointer-events-auto bg-white/95 dark:bg-oled-card/95 backdrop-blur-md p-2 rounded-xl shadow-md border border-slate-200/80 dark:border-oled-border text-slate-700 dark:text-zinc-200 active:scale-95 transition">
-                    <i id="map-resize-icon" class="ph-bold ph-arrows-out-simple text-sm"></i>
-                </button>
             </div>
 
             <!-- 地圖底部浮動掣：縮放控制 + 一鍵跳轉手機原生 Google Maps App -->
@@ -463,6 +450,224 @@
 
     <script>
         // =========================================================================
+        // 1. 類別視覺配置 (全高級矢量圖示，零 Emoji)
+        // =========================================================================
+        const CATEGORY_CONFIG = {
+            train:    { label: "鐵道交通", icon: "ph-train",        color: "#2563eb", badgeBg: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20" },
+            food:     { label: "美食餐廳", icon: "ph-fork-knife",   color: "#ea580c", badgeBg: "bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20" },
+            spot:     { label: "精選景點", icon: "ph-map-pin-area", color: "#059669", badgeBg: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20" },
+            shopping: { label: "購物血拼", icon: "ph-shopping-bag", color: "#e11d48", badgeBg: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20" },
+            hotel:    { label: "住宿酒店", icon: "ph-bed",          color: "#7c3aed", badgeBg: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20" }
+        };
+
+        // =========================================================================
+        // 2. 內置示範行程資料庫
+        // =========================================================================
+        const DEFAULT_DEMO_TRIP = {
+            id: "demo_tokyo_2026",
+            title: "2026 • 東京親子鐵道美食之旅",
+            rate: 0.052,
+            itineraryCsvUrl: "",
+            wallet: [
+                {
+                    type: "flight",
+                    title: "去程航班 • 國泰航空 CX504",
+                    code: "REF: K89X2P  •  09:05 HKG → 14:20 NRT (T2)",
+                    localAddress: "成田国際空港 第2ターミナル"
+                },
+                {
+                    type: "hotel",
+                    title: "新宿格拉斯麗酒店 (哥斯拉酒店)",
+                    code: "Booking: #99482710  •  連住 4 晚 (含早餐)",
+                    localAddress: "〒160-8466 東京都新宿区歌舞伎町1-19-1 ホテルグレイスリー新宿"
+                }
+            ],
+            itinerary: [
+                {
+                    id: "d1_1", day: 1, time: "14:30", category: "train",
+                    name: "成田機場 → 新宿 (N'EX 成田特快)",
+                    address: "新宿駅",
+                    transit: "乘搭 JR N'EX 成田特快直達新宿駅 (約 85 分鐘)",
+                    budget: 3250, lat: 35.6896, lng: 139.7006, done: false,
+                    notes: "• 落機後去 B1 紅色 JR 東日本旅行服務中心換來回優惠票。\n• 記得劃位揀尾排座位，方便擺放大型行李箱。\n• 未滿 6 歲小朋友唔佔位免費。"
+                },
+                {
+                    id: "d1_2", day: 1, time: "16:30", category: "hotel",
+                    name: "新宿格拉斯麗酒店 Check-in",
+                    address: "ホテルグレイスリー新宿",
+                    transit: "新宿駅東口步行約 5 分鐘",
+                    budget: 0, lat: 35.6951, lng: 139.7021, done: false,
+                    notes: "• 8 樓 Lobby 露台有 1:1 哥斯拉巨頭可以影相！\n• 樓下有 7-11 同松本清藥妝店，夜晚補給好方便。"
+                },
+                {
+                    id: "d1_3", day: 1, time: "18:30", category: "food",
+                    name: "叙々苑 燒肉 (新宿小田急店)",
+                    address: "叙々苑 新宿小田急ハルク店",
+                    transit: "酒店步行約 7 分鐘",
+                    budget: 18000, lat: 35.6924, lng: 139.6989, done: false,
+                    notes: "• 已訂位 18:30 窗邊位（訂位編號 #402）。\n• 必點：牛舌鹽燒、上等牛肋骨、叙々苑沙律！\n• 餐廳有提供兒童餐具同圍兜。"
+                },
+                {
+                    id: "d2_1", day: 2, time: "09:30", category: "spot",
+                    name: "大宮鐵道博物館",
+                    address: "鉄道博物館 大宮",
+                    transit: "新宿乘 JR 湘南新宿線至大宮駅轉 New Shuttle (約 45 分鐘)",
+                    budget: 3200, lat: 35.9208, lng: 139.6181, done: false,
+                    notes: "• 10:00 開門即刻用官方 App 抽「迷你駕駛列車」整理券！\n• 中午去 2 樓火車便當屋買新幹線造型便當盒。\n• 1 樓中央轉車台 12:00 會有蒸汽火車鳴笛示範。"
+                },
+                {
+                    id: "d2_2", day: 2, time: "15:30", category: "shopping",
+                    name: "東京駅一番街 • 動漫人物街",
+                    address: "東京駅一番街",
+                    transit: "大宮乘 JR 上野東京線直達東京駅 (約 33 分鐘)",
+                    budget: 8500, lat: 35.6812, lng: 139.7671, done: false,
+                    notes: "• 必逛 Tomica Shop、Plarail 專賣店（有東京站限定版列車！）。\n• 順便去 Calbee+ 食即炸熱辣辣薯條。"
+                }
+            ],
+            shopping: [
+                { id: "s1", area: "新宿 Yodobashi", shop: "西口本店 5 樓", item: "Kato E5系隼號新幹線套裝", budget: 12000, bought: false, note: "滿 5500 日圓可即場退稅" },
+                { id: "s2", area: "東京駅一番街", shop: "NewYork Perfect Cheese", item: "芝士奶油脆餅 (12件裝 x 2盒)", budget: 5400, bought: false, note: "下晝 2 點前去否則會賣晒" },
+                { id: "s3", area: "新宿藥妝", shop: "松本清 歌舞伎町店", item: "兒童防蚊貼、龍角散潤喉糖", budget: 3500, bought: true, note: "出示護照免稅 + 優惠券" }
+            ]
+        };
+
+        // =========================================================================
+        // 3. 狀態管理與初始化
+        // =========================================================================
+        let state = {
+            trips: {},
+            currentTripId: "demo_tokyo_2026",
+            currentDay: 1,
+            currentTab: "itinerary",
+            isMapExpanded: false,
+            isOffline: false,
+            theme: localStorage.getItem("voyage_theme") || "dark"
+        };
+
+        let map = null;
+        let markersLayer = null;
+        let routeLine = null;
+        let markerMap = {};
+
+        document.addEventListener("DOMContentLoaded", async () => {
+            applyTheme(state.theme);
+            loadSavedTrips();
+            initLeafletMap();
+            await checkSharedTripInUrl();
+            renderDrawerTripList();
+            renderAll();
+        });
+
+        function loadSavedTrips() {
+            try {
+                const raw = localStorage.getItem("voyage_saved_trips_v3");
+                if (raw) {
+                    state.trips = JSON.parse(raw);
+                }
+            } catch (e) {}
+            if (!state.trips || Object.keys(state.trips).length === 0) {
+                state.trips = { [DEFAULT_DEMO_TRIP.id]: DEFAULT_DEMO_TRIP };
+            }
+            const lastId = localStorage.getItem("voyage_current_trip_id");
+            if (lastId && state.trips[lastId]) {
+                state.currentTripId = lastId;
+            } else {
+                state.currentTripId = Object.keys(state.trips)[0];
+            }
+        }
+
+        function saveTrips() {
+            try {
+                localStorage.setItem("voyage_saved_trips_v3", JSON.stringify(state.trips));
+                localStorage.setItem("voyage_current_trip_id", state.currentTripId);
+            } catch (e) {}
+        }
+
+        // =========================================================================
+        // 4. Tripsy 風格 ≡ 側邊欄與純黑模式切換
+        // =========================================================================
+        function toggleDrawer(open) {
+            const drawer = document.getElementById("side-drawer");
+            const backdrop = document.getElementById("drawer-backdrop");
+            if (open) {
+                renderDrawerTripList();
+                backdrop.classList.remove("hidden");
+                requestAnimationFrame(() => {
+                    backdrop.classList.remove("opacity-0");
+                    drawer.classList.remove("-translate-x-full");
+                });
+            } else {
+                backdrop.classList.add("opacity-0");
+                drawer.classList.add("-translate-x-full");
+                setTimeout(() => backdrop.classList.add("hidden"), 300);
+            }
+        }
+
+        function setTheme(mode) {
+            state.theme = mode;
+            localStorage.setItem("voyage_theme", mode);
+            applyTheme(mode);
+        }
+
+        function applyTheme(mode) {
+            const html = document.documentElement;
+            const btnLight = document.getElementById("theme-btn-light");
+            const btnDark = document.getElementById("theme-btn-dark");
+            if (mode === "dark") {
+                html.classList.add("dark");
+                if (btnDark) btnDark.className = "flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold bg-oled-card text-white shadow-xs transition";
+                if (btnLight) btnLight.className = "flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold text-zinc-400 transition";
+            } else {
+                html.classList.remove("dark");
+                if (btnLight) btnLight.className = "flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition";
+                if (btnDark) btnDark.className = "flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold text-slate-500 transition";
+            }
+        }
+
+        function renderDrawerTripList() {
+            const box = document.getElementById("drawer-trip-list");
+            if (!box) return;
+            box.innerHTML = Object.values(state.trips).map(t => {
+                const isActive = t.id === state.currentTripId;
+                return `
+                    <div class="flex items-center justify-between gap-1 px-3 py-2.5 rounded-xl cursor-pointer transition ${isActive ? 'bg-blue-600 text-white font-bold shadow-xs' : 'hover:bg-slate-100 dark:hover:bg-oled-subtle text-slate-700 dark:text-zinc-300 font-medium'}"
+                         onclick="switchTrip('${t.id}')">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <i class="ph-fill ${isActive ? 'ph-check-circle' : 'ph-suitcase-rolling'} text-base shrink-0"></i>
+                            <span class="text-xs truncate">${t.title}</span>
+                        </div>
+                        ${t.id !== 'demo_tokyo_2026' ? `
+                            <button onclick="event.stopPropagation(); deleteTrip('${t.id}')" class="p-1 opacity-70 hover:opacity-100">
+                                <i class="ph-bold ph-trash text-xs"></i>
+                            </button>
+                        ` : ''}
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function switchTrip(id) {
+            if (!state.trips[id]) return;
+            state.currentTripId = id;
+            state.currentDay = 1;
+            saveTrips();
+            toggleDrawer(false);
+            renderAll();
+            showToast(`已切換至：${state.trips[id].title}`);
+        }
+
+        function deleteTrip(id) {
+            delete state.trips[id];
+            if (state.currentTripId === id) {
+                state.currentTripId = Object.keys(state.trips)[0] || DEFAULT_DEMO_TRIP.id;
+            }
+            saveTrips();
+            renderDrawerTripList();
+            renderAll();
+            showToast("已從本機移除該行程");
+        }
+
+        // =========================================================================
         // 5. 多點互動路線地圖系統 (永久免 API Key + 2秒超時自動切換矢量路線雙保險)
         // =========================================================================
         let tileErrorCount = 0;
@@ -499,7 +704,6 @@
             });
             primaryTiles.addTo(map);
 
-            // 若 2 秒內圖磚仍未載入（代表身處預覽沙盒防火牆或無網絡），自動顯示矢量路線圖
             setTimeout(() => {
                 if (!tileLoadedSuccess) {
                     enableVectorFallbackMap();
@@ -745,14 +949,11 @@
 
                 return `
                     <div class="relative pl-6 pb-5 last:pb-0">
-                        <!-- 時間軸垂直連線 -->
                         ${index < dayItems.length - 1 ? `<div class="absolute left-[11px] top-6 bottom-0 w-[2px] bg-slate-200 dark:bg-zinc-800"></div>` : ''}
-                        <!-- 序號圓點 -->
                         <div class="absolute left-0 top-1.5 w-6 h-6 rounded-full text-white text-[11px] font-black flex items-center justify-center shadow-xs" style="background-color:${cat.color}">
                             ${index + 1}
                         </div>
 
-                        <!-- 交通轉乘膠囊 (如有) -->
                         ${item.transit ? `
                             <div class="mb-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-200/70 dark:bg-oled-subtle text-slate-600 dark:text-zinc-300 text-[11px] font-medium">
                                 <i class="ph-bold ph-arrows-left-right text-blue-500"></i>
@@ -760,7 +961,6 @@
                             </div>
                         ` : ''}
 
-                        <!-- 行程主卡片 -->
                         <div onclick='focusStopOnMap(${JSON.stringify(item).replace(/'/g, "&#39;")})'
                              class="bg-white dark:bg-oled-card rounded-2xl p-4 border border-slate-200/80 dark:border-oled-border shadow-xs hover:border-blue-500/50 transition cursor-pointer ${item.done ? 'opacity-60' : ''}">
                             
@@ -784,14 +984,12 @@
                                     ` : ''}
                                 </div>
 
-                                <!-- 完成打卡勾選按鈕 -->
                                 <button onclick="event.stopPropagation(); toggleItemDone('${item.id}')" title="標記為已到訪"
                                         class="w-7 h-7 rounded-full flex items-center justify-center border transition shrink-0 ${item.done ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 dark:border-zinc-700 text-transparent hover:border-emerald-500'}">
                                     <i class="ph-bold ph-check text-xs"></i>
                                 </button>
                             </div>
 
-                            <!-- 卡片底部高級動作按鈕列 (全矢量 Icon) -->
                             <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-oled-border/80 flex items-center justify-between gap-2">
                                 <div class="flex items-center gap-2">
                                     ${item.notes ? `
@@ -820,7 +1018,6 @@
                                 </div>
                             </div>
 
-                            <!-- 折疊式長篇攻略區 -->
                             ${item.notes ? `
                                 <div id="notes-${item.id}" class="notes-content">
                                     <div class="notes-inner">
