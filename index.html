@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>VOYAGE • 智能旅遊手冊</title>
+    <!-- Tailwind CSS (啟用 class 模式支援純黑 Dark Mode) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        oled: {
+                            bg: '#000000',
+                            card: '#121214',
+                            border: '#27272a',
+                            subtle: '#1c1c1f'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Leaflet CSS & JS (永久免費、免 API Key、流暢雙指縮放多點路線地圖) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- PapaParse: 直接解析 Google Sheets CSV 連結，無需寫任何後端 Code -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <!-- Google Fonts: Inter & Noto Sans TC -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- QRCode.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* 確保地圖觸控縮放 100% 順暢無阻 */
+        #leaflet-map {
+            touch-action: pan-x pan-y pinch-zoom !important;
+            z-index: 1;
+        }
+
+        /* 自訂地圖 Pin 樣式 */
+        .custom-pin {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border-radius: 50% 50% 50% 0;
+            transform: rotate(-45deg);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+            border: 2.5px solid #ffffff;
+            transition: all 0.25s ease;
+        }
+        .custom-pin span {
+            transform: rotate(45deg);
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 13px;
+        }
+        .custom-pin.active {
+            transform: rotate(-45deg) scale(1.28);
+            z-index: 1000 !important;
+            box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.35);
+        }
+
+        /* Smooth Accordion Transition */
+        .notes-content {
+            display: grid;
+            grid-template-rows: 0fr;
+            transition: grid-template-rows 0.28s ease-out;
+        }
+        .notes-content.open { grid-template-rows: 1fr; }
+        .notes-inner { overflow: hidden; }
+
+        /* Drawer 側邊欄滑動動畫 */
+        #side-drawer {
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        #map-wrapper {
+            transition: height 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-oled-bg text-slate-800 dark:text-zinc-100 antialiased selection:bg-blue-500/20 overflow-x-hidden transition-colors duration-200">
+
+    <!-- ===================================================================== -->
+    <!-- Tripsy 風格極簡頂部列：左上角 ≡ 選單 + 行程標題 + 右上角 旅遊錢包     -->
+    <!-- ===================================================================== -->
+    <header class="sticky top-0 z-30 bg-white/90 dark:bg-oled-bg/90 backdrop-blur-md border-b border-slate-200/80 dark:border-oled-border px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-3 min-w-0">
+            <!-- ≡ 漢堡包側邊欄按鈕 -->
+            <button onclick="toggleDrawer(true)" aria-label="開啟主選單" class="p-2 -ml-2 rounded-xl hover:bg-slate-100 dark:hover:bg-oled-subtle text-slate-800 dark:text-zinc-100 active:scale-95 transition">
+                <i class="ph-bold ph-list text-xl"></i>
+            </button>
+
+            <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-blue-600 dark:text-blue-400">VOYAGE v3.3</span>
+                    <span id="offline-pill" class="hidden text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400">離線閱讀中</span>
+                </div>
+                <h1 id="header-trip-title" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
+                    2026 • 東京親子鐵道美食之旅
+                </h1>
+            </div>
+        </div>
+
+        <!-- 右側精簡操作：只保留最常用的「同步」與「旅遊錢包」 -->
+        <div class="flex items-center gap-2 shrink-0">
+            <button onclick="syncCurrentTrip()" title="重新同步試算表資料" class="p-2 rounded-xl bg-slate-100 dark:bg-oled-subtle hover:bg-slate-200 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 active:scale-95 transition">
+                <i id="sync-icon" class="ph-bold ph-arrows-clockwise text-base"></i>
+            </button>
+            <button onclick="openModal('wallet-modal')" class="flex items-center gap-1.5 bg-slate-900 dark:bg-white hover:opacity-90 active:scale-95 text-white dark:text-black text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm transition">
+                <i class="ph-fill ph-wallet text-amber-400 dark:text-blue-600 text-base"></i>
+                <span>旅遊錢包</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- Tripsy 風格 ≡ 側邊滑出選單 (Drawer Menu)                             -->
+    <!-- ===================================================================== -->
+    <div id="drawer-backdrop" onclick="toggleDrawer(false)" class="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs hidden opacity-0 transition-opacity duration-300"></div>
+    <aside id="side-drawer" class="fixed top-0 left-0 bottom-0 z-50 w-[290px] max-w-[82vw] bg-white dark:bg-oled-card border-r border-slate-200 dark:border-oled-border -translate-x-full flex flex-col justify-between shadow-2xl">
+        <div class="p-5 space-y-6 overflow-y-auto">
+            <!-- Brand Header -->
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-sm">
+                        <i class="ph-fill ph-compass text-lg"></i>
+                    </div>
+                    <div>
+                        <div class="font-black text-sm tracking-wide text-slate-900 dark:text-white">VOYAGE</div>
+                        <div class="text-[11px] text-slate-500 dark:text-zinc-400">私人雲端旅遊手冊</div>
+                    </div>
+                </div>
+                <button onclick="toggleDrawer(false)" class="p-1.5 rounded-lg bg-slate-100 dark:bg-oled-subtle text-slate-500 dark:text-zinc-400">
+                    <i class="ph-bold ph-x text-base"></i>
+                </button>
+            </div>
+
+            <!-- 1. 外觀主題切換 (純黑 Dark Mode 放喺呢度！) -->
+            <div class="space-y-2">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">外觀主題</div>
+                <div class="grid grid-cols-2 gap-2 bg-slate-100 dark:bg-oled-bg p-1 rounded-xl border border-transparent dark:border-oled-border">
+                    <button onclick="setTheme('light')" id="theme-btn-light" class="flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold transition">
+                        <i class="ph-fill ph-sun text-amber-500"></i> 簡約白
+                    </button>
+                    <button onclick="setTheme('dark')" id="theme-btn-dark" class="flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold transition">
+                        <i class="ph-fill ph-moon-stars text-blue-400"></i> 純黑模式
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. 我的行程庫 (按年份/行程切換 + 獨立私隱隔離) -->
+            <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">我的行程庫</span>
+                    <button onclick="toggleDrawer(false); openModal('import-modal')" class="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1">
+                        <i class="ph-bold ph-plus-circle"></i> 匯入新行程
+                    </button>
+                </div>
+                <div id="drawer-trip-list" class="space-y-1.5">
+                    <!-- JS 動態生成行程列表 -->
+                </div>
+            </div>
+
+            <!-- 3. 數據管理與分享 -->
+            <div class="space-y-1.5 pt-2 border-t border-slate-100 dark:border-oled-border">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-2">工具與設定</div>
+                
+                <button onclick="toggleDrawer(false); openModal('import-modal')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-oled-subtle transition">
+                    <i class="ph-bold ph-file-xls text-emerald-600 text-base"></i>
+                    <span>連結 Google Sheet 試算表</span>
+                </button>
+
+                <button onclick="toggleDrawer(false); openModal('share-modal')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-oled-subtle transition">
+                    <i class="ph-bold ph-qr-code text-blue-600 text-base"></i>
+                    <span>跨裝置同步 / 分享給旅伴</span>
+                </button>
+
+                <button onclick="toggleOfflineMode()" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-oled-subtle transition">
+                    <span class="flex items-center gap-3">
+                        <i class="ph-bold ph-airplane text-amber-500 text-base"></i>
+                        <span>離線閱讀測試模式</span>
+                    </span>
+                    <span id="drawer-offline-status" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 dark:bg-zinc-800">關閉</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 底部私隱聲明與 Kenny.Y 2026 版權署名 -->
+        <div class="p-4 border-t border-slate-100 dark:border-oled-border bg-slate-50/70 dark:bg-oled-bg/50 space-y-2.5">
+            <div class="flex items-start gap-2 text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
+                <i class="ph-fill ph-shield-check text-emerald-500 text-base shrink-0 mt-0.5"></i>
+                <span>所有行程資料僅儲存於你的個人裝置與專屬試算表，不經任何第三方伺服器。</span>
+            </div>
+            <div class="pt-2 border-t border-slate-200/60 dark:border-oled-border/80 text-[10px] font-semibold text-slate-400 dark:text-zinc-500 flex flex-col gap-0.5">
+                <span>Copyright © Kenny.Y 2026</span>
+                <span class="text-blue-600/80 dark:text-blue-400/80">Powered by Google Gemini</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ===================================================================== -->
+    <!-- 響應式雙欄主畫布 (手機上下分屏 / Fold8 Ultra 展開左右分屏)            -->
+    <!-- ===================================================================== -->
+    <main class="flex flex-col lg:flex-row h-[calc(100vh-57px)] overflow-hidden">
+
+        <!-- 左側 / 上方地圖區域：永久免 API Key 多點互動路線地圖 + 離線/沙盒矢量路線雙保險 -->
+        <section id="map-wrapper" class="relative w-full lg:w-1/2 h-[38vh] min-h-[250px] lg:h-full bg-slate-200 dark:bg-zinc-900 shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-oled-border z-10 overflow-hidden">
+            
+            <!-- 多點路線連線總覽地圖 -->
+            <div id="leaflet-map" class="w-full h-full min-h-[250px]"></div>
+
+            <!-- 備援矢量路線畫布 (當預覽沙盒封鎖外部地圖圖磚或離線時自動無縫接管，保證永不空白) -->
+            <div id="vector-fallback-map" class="hidden absolute inset-0 z-[5] bg-slate-100 dark:bg-zinc-950 flex items-center justify-center p-4">
+                <svg id="vector-route-svg" class="w-full h-full" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid meet"></svg>
+                <div class="absolute bottom-14 left-3 text-[10px] font-semibold text-slate-500 dark:text-zinc-400 bg-white/90 dark:bg-black/80 px-2.5 py-1 rounded-lg border border-slate-200/60 dark:border-zinc-800">
+                    矢量路線模式（預覽沙盒或離線時自動啟用）
+                </div>
+            </div>
+
+            <!-- 地圖頂部浮動控制列 -->
+            <div class="absolute top-3 left-3 right-3 z-[400] flex items-center justify-between gap-2 pointer-events-none">
+                <div class="pointer-events-auto inline-flex items-center gap-1.5 bg-white/95 dark:bg-oled-card/95 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-md border border-slate-200/80 dark:border-oled-border text-[11px] font-bold text-slate-800 dark:text-zinc-100">
+                    <i class="ph-fill ph-path text-blue-600 dark:text-blue-400 text-sm"></i>
+                    <span id="map-day-badge">Day 1 全日路線總覽</span>
+                </div>
+
+                <div class="pointer-events-auto flex items-center gap-1.5">
+                    <button onclick="toggleVectorMode()" id="btn-toggle-vector" class="bg-white/95 dark:bg-oled-card/95 backdrop-blur-md px-2.5 py-1.5 rounded-xl shadow-md border border-slate-200/80 dark:border-oled-border text-[11px] font-bold text-slate-700 dark:text-zinc-200 active:scale-95 transition">
+                        切換矢量圖
+                    </button>
+                    <!-- 手機版展開/收合地圖高度掣 -->
+                    <button onclick="toggleMapSize()" class="lg:hidden bg-white/95 dark:bg-oled-card/95 backdrop-blur-md p-2 rounded-xl shadow-md border border-slate-200/80 dark:border-oled-border text-slate-700 dark:text-zinc-200 active:scale-95 transition">
+                        <i id="map-resize-icon" class="ph-bold ph-arrows-out-simple text-sm"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 地圖頂部浮動控制列 -->
+            <div class="absolute top-3 left-3 right-3 z-[400] flex items-center justify-between gap-2 pointer-events-none">
+                <div class="pointer-events-auto inline-flex items-center gap-1.5 bg-white/95 dark:bg-oled-card/95 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-md border border-slate-200/80 dark:border-oled-border text-[11px] font-bold text-slate-800 dark:text-zinc-100">
+                    <i class="ph-fill ph-path text-blue-600 dark:text-blue-400 text-sm"></i>
+                    <span id="map-day-badge">Day 1 全日路線總覽</span>
+                </div>
+
+                <!-- 手機版展開/收合地圖高度掣 -->
+                <button onclick="toggleMapSize()" class="lg:hidden pointer-events-auto bg-white/95 dark:bg-oled-card/95 backdrop-blur-md p-2 rounded-xl shadow-md border border-slate-200/80 dark:border-oled-border text-slate-700 dark:text-zinc-200 active:scale-95 transition">
+                    <i id="map-resize-icon" class="ph-bold ph-arrows-out-simple text-sm"></i>
+                </button>
+            </div>
+
+            <!-- 地圖底部浮動掣：縮放控制 + 一鍵跳轉手機原生 Google Maps App -->
+            <div class="absolute bottom-3 left-3 right-3 z-[400] flex items-center justify-between gap-2 pointer-events-none">
+                <div class="pointer-events-auto flex items-center gap-1 bg-white/95 dark:bg-oled-card/95 backdrop-blur-md p-1 rounded-xl shadow-md border border-slate-200/80 dark:border-oled-border">
+                    <button onclick="if(map) map.zoomIn()" aria-label="放大地圖" class="p-1.5 hover:bg-slate-100 dark:hover:bg-zinc-800 rounded-lg text-slate-700 dark:text-zinc-200 font-bold"><i class="ph-bold ph-plus"></i></button>
+                    <button onclick="if(map) map.zoomOut()" aria-label="縮小地圖" class="p-1.5 hover:bg-slate-100 dark:hover:bg-zinc-800 rounded-lg text-slate-700 dark:text-zinc-200 font-bold"><i class="ph-bold ph-minus"></i></button>
+                    <button onclick="fitAllMarkers()" class="px-2 py-1 text-[11px] font-bold text-blue-600 dark:text-blue-400">全覽</button>
+                </div>
+
+                <button onclick="openFullDayRouteInGoogleMaps()" class="pointer-events-auto ml-auto bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-lg flex items-center gap-1.5 active:scale-95 transition">
+                    <i class="ph-fill ph-google-logo text-sm"></i>
+                    <span>開啟 Google Maps App 導航</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- 右側 / 下方：行程時間軸與清單區 -->
+        <section class="flex-1 lg:w-1/2 flex flex-col h-full bg-slate-50 dark:bg-oled-bg overflow-hidden">
+
+            <!-- 分頁導航列 -->
+            <div class="bg-white dark:bg-oled-card border-b border-slate-200/80 dark:border-oled-border px-4 pt-2.5 pb-2 shrink-0">
+                <div class="flex items-center justify-between gap-2 mb-2.5">
+                    <div class="inline-flex bg-slate-100 dark:bg-oled-bg p-1 rounded-xl w-full sm:w-auto border border-transparent dark:border-oled-border">
+                        <button onclick="switchMainTab('itinerary')" id="tab-itinerary" class="flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-oled-card text-slate-900 dark:text-white shadow-sm transition flex items-center justify-center gap-1.5">
+                            <i class="ph-bold ph-calendar-blank text-blue-600 dark:text-blue-400"></i>
+                            <span>每日行程</span>
+                        </button>
+                        <button onclick="switchMainTab('shopping')" id="tab-shopping" class="flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs font-bold text-slate-500 dark:text-zinc-400 transition flex items-center justify-center gap-1.5">
+                            <i class="ph-bold ph-shopping-bag"></i>
+                            <span>購物手信</span>
+                            <span id="shopping-badge" class="bg-rose-500 text-white text-[10px] px-1.5 py-0.2 rounded-full">0/0</span>
+                        </button>
+                        <button onclick="switchMainTab('budget')" id="tab-budget" class="flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs font-bold text-slate-500 dark:text-zinc-400 transition flex items-center justify-center gap-1.5">
+                            <i class="ph-bold ph-chart-pie-slice"></i>
+                            <span>旅費統計</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Day 橫向藥丸選擇列 -->
+                <div id="day-selector-bar" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                    <!-- JS 動態生成 Day 1, Day 2... -->
+                </div>
+            </div>
+
+            <!-- 捲動內容區 -->
+            <div id="scroll-container" class="flex-1 overflow-y-auto px-4 py-4 space-y-4 pb-24">
+                <div id="view-itinerary" class="space-y-1"></div>
+                <div id="view-shopping" class="hidden space-y-4"></div>
+                <div id="view-budget" class="hidden space-y-4"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- Modal 1: 一表走天涯匯入 (一鍵下載現成範本 + 單一連結搞掂)              -->
+    <!-- ===================================================================== -->
+    <div id="import-modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white dark:bg-oled-card w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-oled-border max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 dark:border-oled-border flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="ph-fill ph-file-xls text-emerald-500 text-xl"></i>
+                    <h2 class="font-bold text-base text-slate-900 dark:text-white">匯入個人 Google Sheet 行程</h2>
+                </div>
+                <button onclick="closeModal('import-modal')" class="p-1.5 rounded-full bg-slate-100 dark:bg-oled-subtle text-slate-500 dark:text-zinc-400">
+                    <i class="ph-bold ph-x text-base"></i>
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-5 text-xs">
+                <!-- 步驟 1：一鍵下載現成範本 -->
+                <div class="bg-emerald-500/10 border border-emerald-500/25 rounded-2xl p-4 flex items-center justify-between gap-3">
+                    <div class="space-y-1">
+                        <div class="font-bold text-emerald-700 dark:text-emerald-400 text-sm">第 1 步：下載萬用行程範本</div>
+                        <p class="text-slate-600 dark:text-zinc-300 leading-relaxed">
+                            一張表已包含「行程、交通、手信、酒店憑證」示範，直接打開填寫即可！
+                        </p>
+                    </div>
+                    <button onclick="downloadExcelTemplate()" class="shrink-0 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold px-3.5 py-2.5 rounded-xl shadow-sm flex items-center gap-1.5 transition">
+                        <i class="ph-bold ph-download-simple text-base"></i>
+                        <span>下載範本</span>
+                    </button>
+                </div>
+
+                <!-- 步驟 2：超簡單教學 -->
+                <div class="bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/50 rounded-2xl p-4 space-y-2 text-slate-700 dark:text-zinc-300">
+                    <div class="font-bold text-blue-700 dark:text-blue-400 text-sm flex items-center gap-1.5">
+                        <i class="ph-fill ph-sparkle"></i> 第 2 步：上傳 Google Drive 並取得連結
+                    </div>
+                    <ol class="list-decimal list-inside space-y-1.5 leading-relaxed">
+                        <li>將填好嘅範本上傳至你的 Google Drive，用 <strong>Google 試算表</strong> 開啟。</li>
+                        <li>點擊左上角 <strong>「檔案」</strong> → <strong>「分享」</strong> → <strong>「發佈到網路」</strong>。</li>
+                        <li>格式揀 <strong>「逗號分隔值 (.csv)」</strong> 按「發佈」，貼上該<strong>單一網址</strong>即可！</li>
+                    </ol>
+                </div>
+
+                <!-- 輸入表單 (只需貼一條 URL!) -->
+                <div class="space-y-3">
+                    <div>
+                        <label class="block font-bold text-slate-700 dark:text-zinc-300 mb-1">行程名稱（例如：2026 北海道自駕遊）</label>
+                        <input type="text" id="import-trip-name" placeholder="輸入行程顯示名稱" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-oled-border bg-slate-50 dark:bg-oled-bg text-slate-900 dark:text-white focus:border-blue-500 focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block font-bold text-slate-700 dark:text-zinc-300 mb-1">Google 試算表發佈連結 <span class="text-rose-500">*只需貼一條網址</span></label>
+                        <input type="url" id="import-itinerary-csv" placeholder="貼上 https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-oled-border bg-slate-50 dark:bg-oled-bg text-slate-900 dark:text-white focus:border-blue-500 focus:outline-none">
+                    </div>
+
+                    <button onclick="importNewGoogleSheet()" class="w-full bg-blue-600 hover:bg-blue-700 active:scale-98 text-white font-bold py-3 rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm">
+                        <i class="ph-bold ph-cloud-arrow-down text-base"></i>
+                        <span>一鍵自動分類並建立專屬手冊</span>
+                    </button>
+                </div>
+
+                <!-- 欄位填寫說明 -->
+                <div class="pt-3 border-t border-slate-100 dark:border-oled-border space-y-1.5 text-[11px] text-slate-500 dark:text-zinc-400">
+                    <div class="font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+                        <i class="ph-fill ph-lightbulb text-amber-500"></i> 範本「Type (類型)」自動分流秘訣：
+                    </div>
+                    <div>• 填 <code class="text-blue-500 font-bold">景點 / 美食 / 交通 / 酒店</code> → 自動排入每日時間軸</div>
+                    <div>• 填 <code class="text-rose-500 font-bold">手信 / 購物</code> → 自動歸入「購物手信清單」</div>
+                    <div>• 填 <code class="text-amber-500 font-bold">憑證 / 航班</code> → 自動存入右上角「旅遊錢包」</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- Modal 2: 跨裝置同步與分享給旅伴                                       -->
+    <!-- ===================================================================== -->
+    <div id="share-modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white dark:bg-oled-card w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-oled-border overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 dark:border-oled-border flex items-center justify-between">
+                <h2 class="font-bold text-base text-slate-900 dark:text-white">同步至另一部手機 / 分享給旅伴</h2>
+                <button onclick="closeModal('share-modal')" class="p-1.5 rounded-full bg-slate-100 dark:bg-oled-subtle text-slate-500">
+                    <i class="ph-bold ph-x text-base"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4 text-center">
+                <p class="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed">
+                    使用另一部手機掃描以下 QR Code，或傳送專屬連結，即可將<strong>目前正在檢視的行程</strong>同步至該裝置。
+                </p>
+                <div class="inline-block bg-white p-3 rounded-2xl shadow-md border border-slate-100">
+                    <div id="qrcode-box"></div>
+                </div>
+                <div class="pt-2">
+                    <button onclick="copyShareTripLink()" class="w-full bg-slate-900 dark:bg-white text-white dark:text-black font-bold py-3 rounded-xl text-xs flex items-center justify-center gap-2 active:scale-95 transition">
+                        <i class="ph-bold ph-share-network text-base"></i>
+                        <span>複製行程同步連結</span>
+                    </button>
+                </div>
+                <p class="text-[11px] text-slate-400 dark:text-zinc-500 flex items-center justify-center gap-1">
+                    <i class="ph-fill ph-lock-key text-emerald-500"></i>
+                    <span>只有收到此連結的旅伴才能載入此行程，保障個人私隱。</span>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- Modal 3: 旅遊錢包 Trip Wallet                                         -->
+    <!-- ===================================================================== -->
+    <div id="wallet-modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white dark:bg-oled-card w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-oled-border max-h-[88vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 dark:border-oled-border flex items-center justify-between bg-slate-900 dark:bg-black text-white">
+                <div class="flex items-center gap-2">
+                    <i class="ph-fill ph-wallet text-amber-400 text-xl"></i>
+                    <h2 class="font-bold text-base">旅遊錢包 Trip Wallet</h2>
+                </div>
+                <button onclick="closeModal('wallet-modal')" class="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white">
+                    <i class="ph-bold ph-x text-base"></i>
+                </button>
+            </div>
+            <div id="wallet-content" class="p-5 overflow-y-auto space-y-3.5 bg-slate-50 dark:bg-oled-bg"></div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- Modal 4: 特大字體司機給看模式                                         -->
+    <!-- ===================================================================== -->
+    <div id="driver-modal" class="fixed inset-0 z-50 hidden bg-black/90 backdrop-blur-md flex items-center justify-center p-4" onclick="closeModal('driver-modal')">
+        <div class="bg-white dark:bg-oled-card w-full max-w-md rounded-3xl p-6 text-center space-y-4 shadow-2xl border border-slate-200 dark:border-oled-border" onclick="event.stopPropagation()">
+            <div class="inline-flex items-center gap-1.5 bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-bold px-3 py-1 rounded-full">
+                <i class="ph-fill ph-taxi"></i> 請出示給司機或店員看
+            </div>
+            <h3 id="driver-title" class="text-sm font-bold text-slate-500 dark:text-zinc-400">地點名稱</h3>
+            <p id="driver-address" class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white leading-snug py-4 border-y border-slate-100 dark:border-oled-border select-all"></p>
+            <div class="flex gap-2 pt-2">
+                <button onclick="copyText(document.getElementById('driver-address').innerText)" class="flex-1 bg-slate-100 dark:bg-oled-subtle text-slate-800 dark:text-zinc-200 font-bold py-3 rounded-2xl text-sm">複製地址</button>
+                <button onclick="closeModal('driver-modal')" class="flex-1 bg-blue-600 text-white font-bold py-3 rounded-2xl text-sm">關閉</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部 Toast 提示 -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-slate-900 dark:bg-white text-white dark:text-black text-xs font-bold px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-300 translate-y-2">
+        <i class="ph-fill ph-check-circle text-emerald-400 dark:text-emerald-600 text-base"></i>
+        <span id="toast-msg">操作成功</span>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 5. 多點互動路線地圖系統 (永久免 API Key + 2秒超時自動切換矢量路線雙保險)
+        // =========================================================================
+        let tileErrorCount = 0;
+        let tileLoadedSuccess = false;
+        let isVectorForced = false;
+
+        function initLeafletMap() {
+            const mapEl = document.getElementById("leaflet-map");
+            if (typeof L === "undefined") {
+                enableVectorFallbackMap();
+                return;
+            }
+            map = L.map("leaflet-map", {
+                zoomControl: false,
+                attributionControl: false
+            }).setView([35.6896, 139.7006], 13);
+
+            const primaryTiles = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+                maxZoom: 19
+            });
+            primaryTiles.on("tileload", () => {
+                tileLoadedSuccess = true;
+            });
+            primaryTiles.on("tileerror", () => {
+                tileErrorCount++;
+                if (tileErrorCount === 1) {
+                    const fallbackTiles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                        maxZoom: 19
+                    });
+                    fallbackTiles.on("tileload", () => { tileLoadedSuccess = true; });
+                    fallbackTiles.on("tileerror", () => { enableVectorFallbackMap(); });
+                    fallbackTiles.addTo(map);
+                }
+            });
+            primaryTiles.addTo(map);
+
+            // 若 2 秒內圖磚仍未載入（代表身處預覽沙盒防火牆或無網絡），自動顯示矢量路線圖
+            setTimeout(() => {
+                if (!tileLoadedSuccess) {
+                    enableVectorFallbackMap();
+                }
+            }, 2000);
+
+            markersLayer = L.layerGroup().addTo(map);
+
+            if (typeof ResizeObserver !== "undefined") {
+                new ResizeObserver(() => {
+                    if (map) map.invalidateSize();
+                }).observe(mapEl);
+            }
+            setTimeout(() => { if (map) map.invalidateSize(); }, 300);
+        }
+
+        function toggleVectorMode() {
+            isVectorForced = !isVectorForced;
+            const fallbackEl = document.getElementById("vector-fallback-map");
+            const btn = document.getElementById("btn-toggle-vector");
+            if (isVectorForced) {
+                fallbackEl.classList.remove("hidden");
+                btn.innerText = "切換街道圖";
+            } else {
+                fallbackEl.classList.add("hidden");
+                btn.innerText = "切換矢量圖";
+                if (map) map.invalidateSize();
+            }
+        }
+
+        function enableVectorFallbackMap() {
+            isVectorForced = true;
+            const fallbackEl = document.getElementById("vector-fallback-map");
+            const btn = document.getElementById("btn-toggle-vector");
+            if (fallbackEl) fallbackEl.classList.remove("hidden");
+            if (btn) btn.innerText = "切換街道圖";
+            const trip = state.trips[state.currentTripId];
+            if (trip) {
+                const dayItems = (trip.itinerary || []).filter(i => i.day === state.currentDay);
+                renderVectorFallbackRoute(dayItems);
+            }
+        }
+
+        function renderVectorFallbackRoute(dayItems, activeId = null) {
+            const svg = document.getElementById("vector-route-svg");
+            if (!svg) return;
+            const valid = dayItems.filter(i => i.lat && i.lng);
+            if (valid.length === 0) {
+                svg.innerHTML = `<text x="200" y="130" text-anchor="middle" fill="#71717a" font-size="12" font-weight="bold">本日暫無座標點</text>`;
+                return;
+            }
+
+            const lats = valid.map(i => i.lat);
+            const lngs = valid.map(i => i.lng);
+            const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+            const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+            const pad = 48, w = 400 - pad * 2, h = 260 - pad * 2;
+
+            const points = valid.map((item, idx) => {
+                const nx = maxLng === minLng ? 0.5 : (item.lng - minLng) / (maxLng - minLng);
+                const ny = maxLat === minLat ? 0.5 : 1 - (item.lat - minLat) / (maxLat - minLat);
+                return {
+                    ...item,
+                    idx: idx + 1,
+                    x: pad + nx * w,
+                    y: pad + ny * h
+                };
+            });
+
+            const gridLines = Array.from({ length: 8 }, (_, i) =>
+                `<line x1="${i * 55}" y1="0" x2="${i * 55}" y2="260" stroke="currentColor" stroke-opacity="0.06" />`
+            ).join("") + Array.from({ length: 5 }, (_, i) =>
+                `<line x1="0" y1="${i * 55}" x2="400" y2="${i * 55}" stroke="currentColor" stroke-opacity="0.06" />`
+            ).join("");
+
+            const pathD = points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
+
+            const nodes = points.map(p => {
+                const cat = CATEGORY_CONFIG[p.category] || CATEGORY_CONFIG.spot;
+                const isSelected = p.id === activeId;
+                return `
+                    <g transform="translate(${p.x.toFixed(1)}, ${p.y.toFixed(1)})">
+                        ${isSelected ? `<circle r="20" fill="${cat.color}" fill-opacity="0.25" />` : ""}
+                        <circle r="${isSelected ? 14 : 11}" fill="${cat.color}" stroke="#ffffff" stroke-width="2.5" />
+                        <text y="4" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="800">${p.idx}</text>
+                        <rect x="-48" y="15" width="96" height="18" rx="6" fill="#09090b" fill-opacity="0.82" />
+                        <text y="27" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="700">${p.name.slice(0, 9)}</text>
+                    </g>
+                `;
+            }).join("");
+
+            svg.innerHTML = `
+                ${gridLines}
+                <path d="${pathD}" fill="none" stroke="#2563eb" stroke-width="3" stroke-dasharray="6,6" stroke-linecap="round" />
+                ${nodes}
+            `;
+        }
+
+        function updateLeafletMarkers(dayItems) {
+            renderVectorFallbackRoute(dayItems);
+            if (!map || !markersLayer) return;
+            markersLayer.clearLayers();
+            if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+            markerMap = {};
+
+            const validCoords = [];
+            dayItems.forEach((item, idx) => {
+                if (item.lat && item.lng) {
+                    const cat = CATEGORY_CONFIG[item.category] || CATEGORY_CONFIG.spot;
+                    const pinHtml = `<div id="pin-${item.id}" class="custom-pin" style="background-color:${cat.color}"><span>${idx + 1}</span></div>`;
+                    const icon = L.divIcon({
+                        html: pinHtml,
+                        className: "",
+                        iconSize: [32, 32],
+                        iconAnchor: [16, 32]
+                    });
+                    const googleDirectUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.address || item.name)}`;
+                    const m = L.marker([item.lat, item.lng], { icon })
+                        .bindPopup(`
+                            <div class="font-sans space-y-1 min-w-[160px]">
+                                <div class="text-xs font-extrabold text-slate-900">${idx + 1}. ${item.name}</div>
+                                <div class="text-[11px] text-slate-500">${item.address}</div>
+                                <a href="${googleDirectUrl}" target="_blank" class="inline-block mt-1 text-[11px] font-bold text-blue-600 underline">在 Google Maps 開啟 →</a>
+                            </div>
+                        `)
+                        .addTo(markersLayer);
+                    markerMap[item.id] = m;
+                    validCoords.push([item.lat, item.lng]);
+                }
+            });
+
+            if (validCoords.length > 1) {
+                routeLine = L.polyline(validCoords, {
+                    color: "#2563eb",
+                    weight: 4,
+                    opacity: 0.8,
+                    dashArray: "8, 8"
+                }).addTo(map);
+            }
+            fitAllMarkers();
+        }
+
+        function fitAllMarkers() {
+            const coords = Object.values(markerMap).map(m => m.getLatLng());
+            if (coords.length > 0 && map) {
+                map.fitBounds(L.latLngBounds(coords), { padding: [45, 45], maxZoom: 15 });
+            }
+        }
+
+        function focusStopOnMap(item) {
+            document.querySelectorAll(".custom-pin").forEach(el => el.classList.remove("active"));
+            const pinEl = document.getElementById(`pin-${item.id}`);
+            if (pinEl) pinEl.classList.add("active");
+
+            const trip = state.trips[state.currentTripId];
+            if (trip) {
+                const dayItems = (trip.itinerary || []).filter(i => i.day === state.currentDay);
+                renderVectorFallbackRoute(dayItems, item.id);
+            }
+
+            if (item.lat && item.lng && map) {
+                map.flyTo([item.lat, item.lng], 15, { duration: 0.8 });
+                if (markerMap[item.id]) markerMap[item.id].openPopup();
+            }
+        }
+
+        function openFullDayRouteInGoogleMaps() {
+            const trip = state.trips[state.currentTripId];
+            const dayItems = (trip.itinerary || []).filter(i => i.day === state.currentDay);
+            if (dayItems.length === 0) return;
+
+            if (dayItems.length === 1) {
+                const q = encodeURIComponent(dayItems[0].address || dayItems[0].name);
+                window.open(`https://www.google.com/maps/search/?api=1&query=${q}`, "_blank");
+                return;
+            }
+            const origin = encodeURIComponent(dayItems[0].address || dayItems[0].name);
+            const dest = encodeURIComponent(dayItems[dayItems.length - 1].address || dayItems[dayItems.length - 1].name);
+            const waypoints = dayItems.slice(1, -1).slice(0, 8).map(i => encodeURIComponent(i.address || i.name)).join("|");
+            let url = `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${dest}&travelmode=transit`;
+            if (waypoints) url += `&waypoints=${waypoints}`;
+            window.open(url, "_blank");
+        }
+
+        // =========================================================================
+        // 6. 核心介面渲染 (行程時間軸 / 手信清單 / 旅費統計 / 旅遊錢包)
+        // =========================================================================
+        function renderAll() {
+            const trip = state.trips[state.currentTripId];
+            if (!trip) return;
+
+            document.getElementById("header-trip-title").innerText = trip.title;
+            document.getElementById("map-day-badge").innerText = `Day ${state.currentDay} 全日路線總覽`;
+            renderDayTabs(trip);
+            renderItineraryView(trip);
+            renderShoppingView(trip);
+            renderBudgetView(trip);
+            renderWalletModal(trip);
+        }
+
+        function renderDayTabs(trip) {
+            const bar = document.getElementById("day-selector-bar");
+            const days = [...new Set((trip.itinerary || []).map(i => i.day))].sort((a, b) => a - b);
+            if (days.length === 0) days.push(1);
+            if (!days.includes(state.currentDay)) state.currentDay = days[0];
+
+            bar.innerHTML = days.map(d => {
+                const active = d === state.currentDay;
+                return `
+                    <button onclick="selectDay(${d})" class="shrink-0 px-4 py-1.5 rounded-full text-xs font-bold transition border ${active ? 'bg-slate-900 dark:bg-white text-white dark:text-black border-slate-900 dark:border-white shadow-xs' : 'bg-slate-100 dark:bg-oled-bg text-slate-600 dark:text-zinc-400 border-transparent dark:border-oled-border hover:bg-slate-200 dark:hover:bg-zinc-800'}">
+                        Day ${d}
+                    </button>
+                `;
+            }).join("");
+        }
+
+        function selectDay(day) {
+            state.currentDay = day;
+            renderAll();
+        }
+
+        function renderItineraryView(trip) {
+            const container = document.getElementById("view-itinerary");
+            const dayItems = (trip.itinerary || []).filter(i => i.day === state.currentDay);
+
+            if (dayItems.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 px-4 bg-white dark:bg-oled-card rounded-3xl border border-slate-200/80 dark:border-oled-border">
+                        <i class="ph-duotone ph-calendar-x text-4xl text-slate-400 mb-2"></i>
+                        <p class="text-sm font-bold text-slate-700 dark:text-zinc-300">Day ${state.currentDay} 暫無行程項目</p>
+                        <p class="text-xs text-slate-400 mt-1">請在試算表中加入 Day ${state.currentDay} 的資料並按右上角同步</p>
+                    </div>
+                `;
+                return;
+            }
+
+            updateLeafletMarkers(dayItems);
+
+            container.innerHTML = dayItems.map((item, index) => {
+                const cat = CATEGORY_CONFIG[item.category] || CATEGORY_CONFIG.spot;
+                const hkd = Math.round((item.budget || 0) * (trip.rate || 0.052));
+                const navUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.address || item.name)}`;
+
+                return `
+                    <div class="relative pl-6 pb-5 last:pb-0">
+                        <!-- 時間軸垂直連線 -->
+                        ${index < dayItems.length - 1 ? `<div class="absolute left-[11px] top-6 bottom-0 w-[2px] bg-slate-200 dark:bg-zinc-800"></div>` : ''}
+                        <!-- 序號圓點 -->
+                        <div class="absolute left-0 top-1.5 w-6 h-6 rounded-full text-white text-[11px] font-black flex items-center justify-center shadow-xs" style="background-color:${cat.color}">
+                            ${index + 1}
+                        </div>
+
+                        <!-- 交通轉乘膠囊 (如有) -->
+                        ${item.transit ? `
+                            <div class="mb-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-200/70 dark:bg-oled-subtle text-slate-600 dark:text-zinc-300 text-[11px] font-medium">
+                                <i class="ph-bold ph-arrows-left-right text-blue-500"></i>
+                                <span>${item.transit}</span>
+                            </div>
+                        ` : ''}
+
+                        <!-- 行程主卡片 -->
+                        <div onclick='focusStopOnMap(${JSON.stringify(item).replace(/'/g, "&#39;")})'
+                             class="bg-white dark:bg-oled-card rounded-2xl p-4 border border-slate-200/80 dark:border-oled-border shadow-xs hover:border-blue-500/50 transition cursor-pointer ${item.done ? 'opacity-60' : ''}">
+                            
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="space-y-1 min-w-0">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        ${item.time ? `<span class="text-xs font-extrabold text-slate-900 dark:text-white tracking-tight">${item.time}</span>` : ''}
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${cat.badgeBg}">
+                                            <i class="ph-bold ${cat.icon}"></i> ${cat.label}
+                                        </span>
+                                        ${item.budget > 0 ? `<span class="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">¥${item.budget.toLocaleString()} (≈HK$${hkd})</span>` : ''}
+                                    </div>
+                                    <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug ${item.done ? 'line-through' : ''}">
+                                        ${item.name}
+                                    </h3>
+                                    ${item.address ? `
+                                        <div class="flex items-center gap-1 text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+                                            <i class="ph-fill ph-map-pin text-slate-400 shrink-0"></i>
+                                            <span class="truncate">${item.address}</span>
+                                        </div>
+                                    ` : ''}
+                                </div>
+
+                                <!-- 完成打卡勾選按鈕 -->
+                                <button onclick="event.stopPropagation(); toggleItemDone('${item.id}')" title="標記為已到訪"
+                                        class="w-7 h-7 rounded-full flex items-center justify-center border transition shrink-0 ${item.done ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 dark:border-zinc-700 text-transparent hover:border-emerald-500'}">
+                                    <i class="ph-bold ph-check text-xs"></i>
+                                </button>
+                            </div>
+
+                            <!-- 卡片底部高級動作按鈕列 (全矢量 Icon) -->
+                            <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-oled-border/80 flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    ${item.notes ? `
+                                        <button onclick="event.stopPropagation(); toggleNotes('${item.id}')"
+                                                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 text-[11px] font-bold transition">
+                                            <i class="ph-fill ph-notebook"></i>
+                                            <span>詳細攻略</span>
+                                            <i id="chevron-${item.id}" class="ph-bold ph-caret-down transition-transform"></i>
+                                        </button>
+                                    ` : `<span class="text-[11px] text-slate-400 dark:text-zinc-600">無額外備註</span>`}
+                                </div>
+
+                                <div class="flex items-center gap-1.5">
+                                    ${item.address ? `
+                                        <button onclick="event.stopPropagation(); openDriverCard('${item.name.replace(/'/g, "\\'")}', '${item.address.replace(/'/g, "\\'")}')"
+                                                title="大字出示給司機或店員"
+                                                class="p-2 rounded-xl bg-slate-100 dark:bg-oled-subtle hover:bg-slate-200 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition">
+                                            <i class="ph-bold ph-taxi text-sm"></i>
+                                        </button>
+                                    ` : ''}
+                                    <a href="${navUrl}" target="_blank" onclick="event.stopPropagation()"
+                                       class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shadow-xs active:scale-95 transition">
+                                        <i class="ph-fill ph-navigation-arrow"></i>
+                                        <span>導航</span>
+                                    </a>
+                                </div>
+                            </div>
+
+                            <!-- 折疊式長篇攻略區 -->
+                            ${item.notes ? `
+                                <div id="notes-${item.id}" class="notes-content">
+                                    <div class="notes-inner">
+                                        <div class="mt-3 p-3 rounded-xl bg-slate-50 dark:bg-oled-bg border border-slate-200/60 dark:border-oled-border text-xs text-slate-700 dark:text-zinc-300 leading-relaxed whitespace-pre-line">
+                                            ${item.notes}
+                                        </div>
+                                    </div>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function toggleNotes(id) {
+            const box = document.getElementById(`notes-${id}`);
+            const chev = document.getElementById(`chevron-${id}`);
+            if (!box) return;
+            const isOpen = box.classList.toggle("open");
+            if (chev) chev.style.transform = isOpen ? "rotate(180deg)" : "rotate(0deg)";
+        }
+
+        function toggleItemDone(id) {
+            const trip = state.trips[state.currentTripId];
+            const item = trip.itinerary.find(i => i.id === id);
+            if (item) {
+                item.done = !item.done;
+                saveTrips();
+                renderItineraryView(trip);
+                showToast(item.done ? "已標記為完成到訪" : "已取消完成標記");
+            }
+        }
+
+        // =========================================================================
+        // 7. 購物手信清單、旅費統計、旅遊錢包渲染
+        // =========================================================================
+        function renderShoppingView(trip) {
+            const list = trip.shopping || [];
+            const boughtCount = list.filter(s => s.bought).length;
+            document.getElementById("shopping-badge").innerText = `${boughtCount}/${list.length}`;
+
+            const container = document.getElementById("view-shopping");
+            if (list.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 px-4 bg-white dark:bg-oled-card rounded-3xl border border-slate-200/80 dark:border-oled-border">
+                        <i class="ph-duotone ph-shopping-bag text-4xl text-slate-400 mb-2"></i>
+                        <p class="text-sm font-bold text-slate-700 dark:text-zinc-300">暫無購物手信項目</p>
+                        <p class="text-xs text-slate-400 mt-1">在試算表 Type 欄填寫「手信」即可自動歸類至此</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = list.map(s => {
+                const hkd = Math.round((s.budget || 0) * (trip.rate || 0.052));
+                return `
+                    <div onclick="toggleShoppingBought('${s.id}')"
+                         class="bg-white dark:bg-oled-card rounded-2xl p-4 border border-slate-200/80 dark:border-oled-border flex items-start gap-3 cursor-pointer transition hover:border-rose-500/40 ${s.bought ? 'opacity-55' : ''}">
+                        <button class="mt-0.5 w-6 h-6 rounded-lg flex items-center justify-center border transition shrink-0 ${s.bought ? 'bg-rose-500 border-rose-500 text-white' : 'border-slate-300 dark:border-zinc-700 text-transparent'}">
+                            <i class="ph-bold ph-check text-xs"></i>
+                        </button>
+                        <div class="flex-1 min-w-0 space-y-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400">
+                                    <i class="ph-fill ph-storefront"></i> ${s.area} ${s.shop ? `• ${s.shop}` : ''}
+                                </span>
+                                ${s.budget > 0 ? `<span class="text-xs font-bold text-slate-700 dark:text-zinc-300">¥${s.budget.toLocaleString()} <span class="text-[10px] text-slate-400">(HK$${hkd})</span></span>` : ''}
+                            </div>
+                            <h4 class="text-sm font-bold text-slate-900 dark:text-white ${s.bought ? 'line-through' : ''}">${s.item}</h4>
+                            ${s.note ? `<p class="text-xs text-slate-500 dark:text-zinc-400">${s.note}</p>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function toggleShoppingBought(id) {
+            const trip = state.trips[state.currentTripId];
+            const item = (trip.shopping || []).find(s => s.id === id);
+            if (item) {
+                item.bought = !item.bought;
+                saveTrips();
+                renderShoppingView(trip);
+                renderBudgetView(trip);
+                showToast(item.bought ? "已勾選為購入完成" : "已移回待購清單");
+            }
+        }
+
+        function renderBudgetView(trip) {
+            const itinTotal = (trip.itinerary || []).reduce((sum, i) => sum + (i.budget || 0), 0);
+            const shopTotal = (trip.shopping || []).reduce((sum, s) => sum + (s.budget || 0), 0);
+            const grandTotal = itinTotal + shopTotal;
+            const rate = trip.rate || 0.052;
+
+            document.getElementById("view-budget").innerHTML = `
+                <div class="bg-gradient-to-br from-slate-900 to-slate-800 dark:from-oled-card dark:to-zinc-900 text-white rounded-3xl p-5 border border-slate-800 dark:border-oled-border shadow-lg space-y-4">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">行程總預算估算</span>
+                        <div class="flex items-center gap-1.5 bg-white/10 px-2.5 py-1 rounded-lg text-[11px]">
+                            <span>匯率</span>
+                            <input type="number" step="0.001" value="${rate}" onchange="updateTripRate(this.value)"
+                                   class="w-14 bg-transparent font-bold text-amber-400 text-right focus:outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-3xl font-black tracking-tight">¥${grandTotal.toLocaleString()}</div>
+                        <div class="text-sm font-bold text-emerald-400 mt-0.5">折合約 HK$ ${Math.round(grandTotal * rate).toLocaleString()}</div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 pt-3 border-t border-white/10 text-xs">
+                        <div>
+                            <div class="text-slate-400">交通景點與餐飲</div>
+                            <div class="font-bold text-sm mt-0.5">¥${itinTotal.toLocaleString()}</div>
+                        </div>
+                        <div>
+                            <div class="text-slate-400">購物與手信預算</div>
+                            <div class="font-bold text-sm mt-0.5">¥${shopTotal.toLocaleString()}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateTripRate(val) {
+            const num = parseFloat(val);
+            if (num > 0) {
+                state.trips[state.currentTripId].rate = num;
+                saveTrips();
+                renderAll();
+                showToast(`已更新換算匯率為 ${num}`);
+            }
+        }
+
+        function renderWalletModal(trip) {
+            const list = trip.wallet || [];
+            const box = document.getElementById("wallet-content");
+            if (list.length === 0) {
+                box.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">試算表中暫無標記為「憑證 / 航班」的資料</div>`;
+                return;
+            }
+            box.innerHTML = list.map(w => `
+                <div class="bg-white dark:bg-oled-card rounded-2xl p-4 border border-slate-200 dark:border-oled-border space-y-2.5 shadow-xs">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                            <i class="ph-fill ${w.type === 'flight' ? 'ph-airplane-tilt' : 'ph-buildings'} text-lg"></i>
+                        </div>
+                        <div class="font-bold text-sm text-slate-900 dark:text-white">${w.title}</div>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-oled-bg border border-slate-200/60 dark:border-oled-border flex items-center justify-between gap-2">
+                        <span class="text-xs font-mono font-bold text-slate-800 dark:text-zinc-200">${w.code}</span>
+                        <button onclick="copyText('${w.code.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-zinc-800 text-[11px] font-bold text-slate-700 dark:text-zinc-200 shrink-0">複製</button>
+                    </div>
+                    ${w.localAddress ? `
+                        <button onclick="closeModal('wallet-modal'); openDriverCard('${w.title.replace(/'/g, "\\'")}', '${w.localAddress.replace(/'/g, "\\'")}')"
+                                class="w-full py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                            <i class="ph-fill ph-taxi text-base"></i>
+                            <span>大字出示當地地址給司機看</span>
+                        </button>
+                    ` : ''}
+                </div>
+            `).join("");
+        }
+
+        // =========================================================================
+        // 8. 一表走天涯匯入引擎 + 一鍵下載現成 Excel 範本
+        // =========================================================================
+        function downloadExcelTemplate() {
+            const csvContent = "\uFEFF" + [
+                "Day,Time,Type,Name,Area_Or_Code,Address,Transit,Budget,Notes",
+                "1,14:30,交通,成田機場 → 新宿 (N'EX 成田特快),JR東日本,新宿駅,乘搭 JR N'EX 直達新宿駅 (約 85 分鐘),3250,落機去 B1 紅色 JR 服務中心換飛，未滿 6 歲免費。",
+                "1,16:30,酒店,新宿格拉斯麗酒店 Check-in,預約號 #994827,ホテルグレイスリー新宿,新宿駅東口步行約 5 分鐘,0,8 樓 Lobby 露台有 1:1 哥斯拉巨頭可以影相！",
+                "1,18:30,美食,叙々苑 燒肉 (新宿小田急店),已訂位 #402,叙々苑 新宿小田急ハルク店,酒店步行約 7 分鐘,18000,必點牛舌鹽燒、上等牛肋骨！有兒童餐具提供。",
+                "2,09:30,景點,大宮鐵道博物館,親子必去,鉄道博物館 大宮,新宿乘 JR 湘南新宿線至大宮轉 New Shuttle (約 45 分鐘),3200,10:00 開門即衝去抽迷你駕駛列車整理券！",
+                "0,,手信,Kato E5系隼號新幹線套裝,新宿 Yodobashi,ヨドバシカメラ 新宿西口本店,,12000,5樓鐵道模型櫃位，滿 5500 日圓可退稅。",
+                "0,,手信,NewYork Perfect Cheese 芝士脆餅,東京駅一番街,東京駅一番街,,5400,下晝 2 點前去否則會賣晒！",
+                "0,,憑證,去程航班 • 國泰航空 CX504,REF: K89X2P (09:05 HKG → 14:20 NRT),成田国際空港 第2ターミナル,,,請於起飛前 2.5 小時到達機場。",
+                "0,,憑證,新宿格拉斯麗酒店 (的士給司機看地址),Booking: #99482710,〒160-8466 東京都新宿区歌舞伎町1-19-1 ホテルグレイスリー新宿,,,日本當地地址，點擊「大字給司機看」即可出示。"
+            ].join("\n");
+
+            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "VOYAGE_萬用旅遊行程範本_KennyY2026.csv";
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast("已下載萬用範本！可直接用 Excel / Google Sheets 打開填寫");
+        }
+
+        function parseUnifiedSheetRows(rows) {
+            const itinerary = [];
+            const shopping = [];
+            const wallet = [];
+
+            rows.forEach((row, idx) => {
+                const rawType = String(row.Type || row.Category || row.type || row.category || "景點").trim();
+                const typeLower = rawType.toLowerCase();
+                const name = String(row.Name || row.name || "").trim();
+                if (!name) return;
+
+                const areaOrCode = String(row.Area_Or_Code || row.Area || row.Code || "").trim();
+                const address = String(row.Address || row.address || name).trim();
+                const transit = String(row.Transit || row.transit || "").trim();
+                const budget = parseFloat(String(row.Budget || row.budget || 0).replace(/[^0-9.]/g, '')) || 0;
+                const notes = String(row.Notes || row.notes || "").trim();
+
+                if (typeLower.includes('手信') || typeLower.includes('購') || typeLower.includes('shop')) {
+                    shopping.push({
+                        id: `shop_${idx}`,
+                        area: areaOrCode || "必買清單",
+                        shop: address !== name ? address : "",
+                        item: name,
+                        budget: budget,
+                        bought: false,
+                        note: notes
+                    });
+                } else if (typeLower.includes('憑證') || typeLower.includes('航班') || typeLower.includes('wallet') || typeLower.includes('flight')) {
+                    wallet.push({
+                        type: typeLower.includes('航班') || typeLower.includes('flight') ? 'flight' : 'hotel',
+                        title: name,
+                        code: areaOrCode || notes || "已確認預訂",
+                        localAddress: address !== name ? address : ""
+                    });
+                } else {
+                    itinerary.push({
+                        id: `item_${idx}`,
+                        day: parseInt(row.Day || row.day || 1) || 1,
+                        time: String(row.Time || row.time || "").trim(),
+                        category: normalizeCategory(rawType),
+                        name: name,
+                        address: address,
+                        transit: transit,
+                        budget: budget,
+                        lat: parseFloat(row.Lat || row.lat) || null,
+                        lng: parseFloat(row.Lng || row.lng) || null,
+                        done: false,
+                        notes: notes
+                    });
+                }
+            });
+
+            return { itinerary, shopping, wallet };
+        }
+
+        async function importNewGoogleSheet() {
+            const name = document.getElementById('import-trip-name').value.trim() || "我的新行程";
+            const itinUrl = document.getElementById('import-itinerary-csv').value.trim();
+
+            if (!itinUrl || !itinUrl.includes('http')) {
+                showToast("請貼上有效的 Google Sheet 發佈連結");
+                return;
+            }
+
+            showToast("正在讀取試算表並自動定位景點...");
+            try {
+                const rawRows = await fetchAndParseCsv(itinUrl);
+                if (!rawRows || rawRows.length === 0) {
+                    showToast("讀取失敗，請確認試算表已「發佈到網路」為 CSV");
+                    return;
+                }
+
+                const parsed = parseUnifiedSheetRows(rawRows);
+                await autoGeocodeMissingCoords(parsed.itinerary);
+
+                const newId = `trip_${Date.now()}`;
+                state.trips[newId] = {
+                    id: newId,
+                    title: name,
+                    rate: 0.052,
+                    itineraryCsvUrl: itinUrl,
+                    wallet: parsed.wallet,
+                    itinerary: parsed.itinerary,
+                    shopping: parsed.shopping
+                };
+
+                state.currentTripId = newId;
+                state.currentDay = 1;
+                saveTrips();
+                closeModal('import-modal');
+                renderAll();
+                showToast(`成功匯入！已自動分流 ${parsed.itinerary.length} 項行程、${parsed.shopping.length} 項手信`);
+            } catch (e) {
+                showToast("無法讀取連結，請檢查網絡或發佈設定");
+            }
+        }
+
+        async function autoGeocodeMissingCoords(items) {
+            for (const item of items) {
+                if (!item.lat || !item.lng) {
+                    const query = encodeURIComponent(item.address || item.name);
+                    try {
+                        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${query}`);
+                        const data = await res.json();
+                        if (data && data[0]) {
+                            item.lat = parseFloat(data[0].lat);
+                            item.lng = parseFloat(data[0].lon);
+                        }
+                    } catch (err) {}
+                }
+            }
+        }
+
+        function fetchAndParseCsv(url) {
+            return new Promise((resolve, reject) => {
+                Papa.parse(url, {
+                    download: true,
+                    header: true,
+                    skipEmptyLines: true,
+                    complete: results => resolve(results.data),
+                    error: err => reject(err)
+                });
+            });
+        }
+
+        function normalizeCategory(raw) {
+            const s = String(raw).toLowerCase();
+            if (s.includes('train') || s.includes('交通') || s.includes('車')) return 'train';
+            if (s.includes('food') || s.includes('食') || s.includes('餐')) return 'food';
+            if (s.includes('shop') || s.includes('購') || s.includes('買')) return 'shopping';
+            if (s.includes('hotel') || s.includes('酒') || s.includes('住')) return 'hotel';
+            return 'spot';
+        }
+
+        async function syncCurrentTrip() {
+            const icon = document.getElementById('sync-icon');
+            icon.classList.add('animate-spin');
+            const trip = state.trips[state.currentTripId];
+
+            if (trip && trip.itineraryCsvUrl) {
+                try {
+                    const rawRows = await fetchAndParseCsv(trip.itineraryCsvUrl);
+                    if (rawRows && rawRows.length > 0) {
+                        const oldDoneMap = new Map(trip.itinerary.map(i => [i.name, i.done]));
+                        const oldBoughtMap = new Map((trip.shopping || []).map(s => [s.item, s.bought]));
+                        const parsed = parseUnifiedSheetRows(rawRows);
+                        await autoGeocodeMissingCoords(parsed.itinerary);
+
+                        parsed.itinerary.forEach(i => { if (oldDoneMap.has(i.name)) i.done = oldDoneMap.get(i.name); });
+                        parsed.shopping.forEach(s => { if (oldBoughtMap.has(s.item)) s.bought = oldBoughtMap.get(s.item); });
+
+                        trip.itinerary = parsed.itinerary;
+                        trip.shopping = parsed.shopping;
+                        trip.wallet = parsed.wallet;
+                        saveTrips();
+                        renderAll();
+                        showToast("已從 Google Sheet 同步最新行程、手信與憑證！");
+                    }
+                } catch (e) {
+                    showToast("離線狀態：繼續顯示本機已儲存版本");
+                }
+            } else {
+                setTimeout(() => showToast("示範行程已是最新版本"), 400);
+            }
+            setTimeout(() => icon.classList.remove('animate-spin'), 600);
+        }
+
+        // =========================================================================
+        // 9. 跨機同步分享 (只分享目前選中嗰個 Trip 的單一連結)
+        // =========================================================================
+        function generateTripShareUrl() {
+            const trip = state.trips[state.currentTripId];
+            const payload = {
+                title: trip.title,
+                itin: trip.itineraryCsvUrl || ""
+            };
+            const encoded = btoa(encodeURIComponent(JSON.stringify(payload)));
+            return `${window.location.origin}${window.location.pathname}?trip=${encoded}`;
+        }
+
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+            if (id === 'share-modal') {
+                const box = document.getElementById('qrcode-box');
+                box.innerHTML = "";
+                new QRCode(box, {
+                    text: generateTripShareUrl(),
+                    width: 140,
+                    height: 140,
+                    colorDark: "#000000",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.L
+                });
+            }
+        }
+
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+        function copyShareTripLink() {
+            copyText(generateTripShareUrl());
+            showToast("已複製此行程同步連結！");
+        }
+
+        async function checkSharedTripInUrl() {
+            const params = new URLSearchParams(window.location.search);
+            const tripParam = params.get('trip');
+            if (!tripParam) return;
+            try {
+                const decoded = JSON.parse(decodeURIComponent(atob(tripParam)));
+                window.history.replaceState({}, document.title, window.location.pathname);
+                if (decoded && decoded.itin) {
+                    document.getElementById('import-trip-name').value = decoded.title || "分享的行程";
+                    document.getElementById('import-itinerary-csv').value = decoded.itin;
+                    await importNewGoogleSheet();
+                }
+            } catch (e) {}
+        }
+
+        // =========================================================================
+        // 10. 輔助工具
+        // =========================================================================
+        function switchMainTab(tab) {
+            state.currentTab = tab;
+            ['itinerary', 'shopping', 'budget'].forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                const view = document.getElementById(`view-${t}`);
+                if (t === tab) {
+                    btn.className = "flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-oled-card text-slate-900 dark:text-white shadow-sm transition flex items-center justify-center gap-1.5";
+                    view.classList.remove('hidden');
+                } else {
+                    btn.className = "flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs font-bold text-slate-500 dark:text-zinc-400 transition flex items-center justify-center gap-1.5";
+                    view.classList.add('hidden');
+                }
+            });
+            document.getElementById('day-selector-bar').style.display = (tab === 'itinerary') ? 'flex' : 'none';
+        }
+
+        function toggleMapSize() {
+            const wrapper = document.getElementById('map-wrapper');
+            const icon = document.getElementById('map-resize-icon');
+            state.isMapExpanded = !state.isMapExpanded;
+            wrapper.style.height = state.isMapExpanded ? '64vh' : '38vh';
+            icon.className = state.isMapExpanded ? 'ph-bold ph-arrows-in-simple text-sm' : 'ph-bold ph-arrows-out-simple text-sm';
+            setTimeout(() => { if (map) map.invalidateSize(); }, 360);
+        }
+
+        function toggleOfflineMode() {
+            state.isOffline = !state.isOffline;
+            document.getElementById('offline-pill').classList.toggle('hidden', !state.isOffline);
+            document.getElementById('drawer-offline-status').innerText = state.isOffline ? '開啟中' : '關閉';
+            showToast(state.isOffline ? '已開啟離線閱讀模擬' : '已恢復線上狀態');
+        }
+
+        function openDriverCard(title, address) {
+            document.getElementById('driver-title').innerText = title;
+            document.getElementById('driver-address').innerText = address;
+            openModal('driver-modal');
+        }
+
+        function copyText(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            showToast("已複製到剪貼簿");
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').innerText = msg;
+            toast.classList.remove('opacity-0', 'translate-y-2');
+            setTimeout(() => toast.classList.add('opacity-0', 'translate-y-2'), 2600);
+        }
+    </script>
+</body>
+</html>
