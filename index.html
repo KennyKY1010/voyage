@@ -72,7 +72,12 @@
 
             <div onclick="openTripsArchive()" title="開啟旅程典藏館" class="min-w-0 flex-1 cursor-pointer group">
                 <div class="flex items-center gap-2">
-                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-blue-600 dark:text-blue-400">VOYAGE v6.05</span>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-blue-600 dark:text-blue-400 shrink-0">VOYAGE</span>
+                    <span id="db-status-pill" onclick="event.stopPropagation(); handleDbStatusClick()"
+                          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-oled-subtle text-slate-600 dark:text-zinc-300 cursor-pointer transition shrink-0">
+                        <span id="db-status-dot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                        <span id="db-status-text">本機離線</span>
+                    </span>
                 </div>
                 <div class="flex items-center gap-1 min-w-0">
                     <h1 id="header-trip-title" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition">
@@ -103,7 +108,7 @@
                     </div>
                     <div>
                         <div class="font-black text-base tracking-wide text-slate-900 dark:text-white">VOYAGE</div>
-                        <div class="text-[11px] text-slate-500 dark:text-zinc-400">智能旅遊手冊 • v6.05</div>
+                        <div class="text-[11px] text-slate-500 dark:text-zinc-400">智能旅遊手冊 • v6.07</div>
                     </div>
                 </div>
                 <button onclick="toggleDrawer(false)" class="p-1.5 rounded-lg bg-slate-100 dark:bg-oled-subtle text-slate-500 dark:text-zinc-400">
@@ -189,21 +194,21 @@
 
         <!-- 右/下欄：行程與資料互動區 -->
         <section class="lg:col-span-7 flex flex-col min-h-[60vh]">
-            <!-- 分頁導航列（新增即時「↻ 同步」與「分享」快捷按鈕） -->
-            <div class="sticky top-[318px] sm:top-[358px] lg:top-[57px] z-10 bg-white/95 dark:bg-oled-bg/95 backdrop-blur-md border-b border-slate-200/80 dark:border-oled-border px-4 pt-3 pb-2.5 space-y-2.5">
+            <!-- 分頁導航列（單行防換行設計，特大字體依然完美對齊） -->
+            <div class="sticky top-[318px] sm:top-[358px] lg:top-[57px] z-10 bg-white/95 dark:bg-oled-bg/95 backdrop-blur-md border-b border-slate-200/80 dark:border-oled-border px-3.5 sm:px-4 pt-3 pb-2.5 space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
-                    <div class="flex bg-slate-100 dark:bg-oled-subtle p-1 rounded-xl flex-1 sm:flex-none">
-                        <button onclick="switchMainTab('itinerary')" id="tab-itinerary" class="flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-oled-card text-slate-900 dark:text-white shadow-sm transition flex items-center justify-center gap-1.5">
-                            <i class="ph-bold ph-calendar-check text-blue-600 dark:text-blue-400"></i>
+                    <div class="flex bg-slate-100 dark:bg-oled-subtle p-1 rounded-xl flex-1 sm:flex-none overflow-x-auto no-scrollbar">
+                        <button onclick="switchMainTab('itinerary')" id="tab-itinerary" class="whitespace-nowrap shrink-0 flex-1 sm:flex-none px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-oled-card text-slate-900 dark:text-white shadow-sm transition flex items-center justify-center gap-1">
+                            <i class="ph-bold ph-calendar-check text-blue-600 dark:text-blue-400 shrink-0"></i>
                             <span>每日行程</span>
                         </button>
-                        <button onclick="switchMainTab('shopping')" id="tab-shopping" class="flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-500 dark:text-zinc-400 transition flex items-center justify-center gap-1.5">
-                            <i class="ph-bold ph-shopping-bag text-rose-500"></i>
+                        <button onclick="switchMainTab('shopping')" id="tab-shopping" class="whitespace-nowrap shrink-0 flex-1 sm:flex-none px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-500 dark:text-zinc-400 transition flex items-center justify-center gap-1">
+                            <i class="ph-bold ph-shopping-bag text-rose-500 shrink-0"></i>
                             <span>購物清單</span>
-                            <span id="shopping-badge" class="text-[10px] px-1.5 py-0.2 rounded-full bg-rose-500 text-white">0/0</span>
+                            <span id="shopping-badge" class="text-[10px] px-1.5 py-0.2 rounded-full bg-rose-500 text-white shrink-0">0/0</span>
                         </button>
-                        <button onclick="switchMainTab('budget')" id="tab-budget" class="flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-500 dark:text-zinc-400 transition flex items-center justify-center gap-1.5">
-                            <i class="ph-bold ph-coins text-amber-500"></i>
+                        <button onclick="switchMainTab('budget')" id="tab-budget" class="whitespace-nowrap shrink-0 flex-1 sm:flex-none px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-500 dark:text-zinc-400 transition flex items-center justify-center gap-1">
+                            <i class="ph-bold ph-coins text-amber-500 shrink-0"></i>
                             <span>預算統計</span>
                         </button>
                     </div>
@@ -211,13 +216,13 @@
                     <!-- 旅程快捷操作：強制雲端同步（已綁定試算表時顯示）＋ 分享行程 -->
                     <div class="flex items-center gap-1.5 shrink-0">
                         <button id="quick-sync-btn" onclick="syncCurrentTrip()" title="從 Google 試算表重新同步最新資料"
-                                class="hidden p-2 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 active:scale-95 transition flex items-center gap-1 text-xs font-bold">
-                            <i id="quick-sync-icon" class="ph-bold ph-arrows-clockwise text-sm"></i>
+                                class="hidden whitespace-nowrap p-2 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 active:scale-95 transition flex items-center gap-1 text-xs font-bold">
+                            <i id="quick-sync-icon" class="ph-bold ph-arrows-clockwise text-sm shrink-0"></i>
                             <span class="hidden sm:inline">同步</span>
                         </button>
                         <button onclick="openModal('share-modal')" title="分享此旅程給旅伴"
-                                class="p-2 rounded-xl bg-slate-100 dark:bg-oled-subtle text-slate-700 dark:text-zinc-200 hover:bg-slate-200 dark:hover:bg-zinc-800 active:scale-95 transition flex items-center gap-1 text-xs font-bold">
-                            <i class="ph-bold ph-share-network text-sm text-blue-600 dark:text-blue-400"></i>
+                                class="whitespace-nowrap p-2 rounded-xl bg-slate-100 dark:bg-oled-subtle text-slate-700 dark:text-zinc-200 hover:bg-slate-200 dark:hover:bg-zinc-800 active:scale-95 transition flex items-center gap-1 text-xs font-bold">
+                            <i class="ph-bold ph-share-network text-sm text-blue-600 dark:text-blue-400 shrink-0"></i>
                             <span class="hidden sm:inline">分享</span>
                         </button>
                     </div>
@@ -1161,41 +1166,88 @@
         function updateFullDayRouteButton() {
             const trip = state.trips[state.currentTripId];
             const dayItems = (trip.itinerary || []).filter(item => Number(item.day) === Number(state.currentDay));
-            const linkEl = document.getElementById('full-day-gmaps-link');
-            if (linkEl) {
-                linkEl.href = buildFullDayGmapsUrl(dayItems);
+            const routeBtn = document.getElementById('full-day-gmaps-link');
+            if (routeBtn) {
+                routeBtn.href = buildFullDayGmapsUrl(dayItems);
+            }
+        }
+
+        function handleFullDayRouteClick(event) {
+            event.preventDefault();
+            const trip = state.trips[state.currentTripId];
+            const dayItems = (trip.itinerary || []).filter(item => Number(item.day) === Number(state.currentDay));
+            const url = buildFullDayGmapsUrl(dayItems);
+            if (isAndroidDevice) {
+                window.location.href = url;
+            } else {
+                openGoogleMapsSafely(event, url, `Day ${state.currentDay} 全日路線導航`);
             }
         }
 
         function openGoogleMapsSafely(event, url, title) {
-            if (window.self !== window.top) {
-                event.preventDefault();
+            if (event) event.preventDefault();
+            if (isAndroidDevice) {
+                window.location.href = url;
+                return;
+            }
+            const opened = window.open(url, '_blank', 'noopener,noreferrer');
+            if (!opened || opened.closed || typeof opened.closed === 'undefined') {
                 document.getElementById('gmaps-modal-title').innerText = title || 'Google Maps 路線導航';
                 document.getElementById('gmaps-direct-anchor').href = url;
                 openModal('gmaps-fallback-modal');
             }
         }
 
-        function handleFullDayRouteClick(event) {
-            const url = document.getElementById('full-day-gmaps-link').href;
-            openGoogleMapsSafely(event, url, `Day ${state.currentDay} 全日路線導航`);
-        }
-
         // =========================================================================
-        // 5. 核心渲染引擎（每日行程 + 購物清單 + 預算統計 + 旅遊錢包）
+        // 5. 主畫面渲染引擎（資料庫狀態膠囊、單行防換行分頁、旅遊錢包）
         // =========================================================================
         const CATEGORY_STYLE = {
-            train:    { icon: 'ph-fill ph-train',       label: '交通接駁', badge: 'bg-blue-500/15 text-blue-600 dark:text-blue-400', dot: 'bg-blue-600' },
-            food:     { icon: 'ph-fill ph-fork-knife',  label: '餐飲美食', badge: 'bg-orange-500/15 text-orange-600 dark:text-orange-400', dot: 'bg-orange-500' },
-            spot:     { icon: 'ph-fill ph-map-pin',     label: '景點觀光', badge: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400', dot: 'bg-emerald-500' },
-            shopping: { icon: 'ph-fill ph-bag',         label: '購物逛街', badge: 'bg-rose-500/15 text-rose-600 dark:text-rose-400', dot: 'bg-rose-500' },
-            hotel:    { icon: 'ph-fill ph-bed',         label: '住宿酒店', badge: 'bg-purple-500/15 text-purple-600 dark:text-purple-400', dot: 'bg-purple-600' }
+            train: { label: '交通接駁', icon: 'ph-fill ph-train', badge: 'bg-blue-500/15 text-blue-600 dark:text-blue-400', dot: 'bg-blue-500' },
+            food: { label: '餐飲美食', icon: 'ph-fill ph-fork-knife', badge: 'bg-orange-500/15 text-orange-600 dark:text-orange-400', dot: 'bg-orange-500' },
+            spot: { label: '景點觀光', icon: 'ph-fill ph-camera', badge: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400', dot: 'bg-emerald-500' },
+            shopping: { label: '購物逛街', icon: 'ph-fill ph-shopping-bag', badge: 'bg-rose-500/15 text-rose-600 dark:text-rose-400', dot: 'bg-rose-500' },
+            hotel: { label: '住宿酒店', icon: 'ph-fill ph-bed', badge: 'bg-purple-500/15 text-purple-600 dark:text-purple-400', dot: 'bg-purple-500' }
         };
+
+        function updateDbStatusIndicator(trip) {
+            const pill = document.getElementById('db-status-pill');
+            const dot = document.getElementById('db-status-dot');
+            const text = document.getElementById('db-status-text');
+            if (!pill || !dot || !text) return;
+
+            const isOnline = navigator.onLine;
+            const hasCloud = Boolean(trip && trip.itineraryCsvUrl);
+
+            if (hasCloud && isOnline) {
+                pill.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 cursor-pointer transition shrink-0";
+                dot.className = "w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse";
+                text.innerText = "雲端已連結";
+            } else if (hasCloud && !isOnline) {
+                pill.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 cursor-pointer transition shrink-0";
+                dot.className = "w-1.5 h-1.5 rounded-full bg-amber-500";
+                text.innerText = "雲端行程 (離線檢視)";
+            } else {
+                pill.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-oled-subtle text-slate-600 dark:text-zinc-400 cursor-pointer transition shrink-0";
+                dot.className = "w-1.5 h-1.5 rounded-full bg-slate-400";
+                text.innerText = "本機儲存模式";
+            }
+        }
+
+        function handleDbStatusClick() {
+            const trip = state.trips[state.currentTripId];
+            if (trip && trip.itineraryCsvUrl) {
+                syncCurrentTrip();
+            } else {
+                openModal('import-modal');
+            }
+        }
 
         function renderAll() {
             const trip = state.trips[state.currentTripId] || DEFAULT_DEMO_TRIP;
             const titleEl = document.getElementById('header-trip-title');
             if (titleEl) titleEl.innerText = trip.title;
+
+            updateDbStatusIndicator(trip);
 
             // 控制頂部「↻ 同步」按鈕顯示（僅已連結雲端試算表時顯示）
             const quickSyncBtn = document.getElementById('quick-sync-btn');
@@ -2478,10 +2530,10 @@
                 const view = document.getElementById(`view-${t}`);
                 if (!btn || !view) return;
                 if (t === tab) {
-                    btn.className = "flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-oled-card text-slate-900 dark:text-white shadow-sm transition flex items-center justify-center gap-1.5";
+                    btn.className = "whitespace-nowrap shrink-0 flex-1 sm:flex-none px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-oled-card text-slate-900 dark:text-white shadow-sm transition flex items-center justify-center gap-1";
                     view.classList.remove('hidden');
                 } else {
-                    btn.className = "flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-500 dark:text-zinc-400 transition flex items-center justify-center gap-1.5";
+                    btn.className = "whitespace-nowrap shrink-0 flex-1 sm:flex-none px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-500 dark:text-zinc-400 transition flex items-center justify-center gap-1";
                     view.classList.add('hidden');
                 }
             });
@@ -2544,6 +2596,9 @@
                         if (state.theme === 'auto') applyTheme('auto');
                     });
                 }
+
+                window.addEventListener('online', () => updateDbStatusIndicator(state.trips[state.currentTripId]));
+                window.addEventListener('offline', () => updateDbStatusIndicator(state.trips[state.currentTripId]));
             } catch (err) {
                 console.error("VOYAGE 初始化異常:", err);
             }
@@ -2551,9 +2606,3 @@
     </script>
 </body>
 </html>
-```
-
-已經為你升級上 **`VOYAGE v6.05`**：
-1. **「時間」與「分類」正式分欄（6 欄標準範本）**：重新下載或複製範本即可使用獨立嘅 `時間 | 分類 | 項目名稱 | 地點與當地地址 | 預計使費 | 攻略備註與車程` 格式（同時向下兼容舊版 5 欄格式）。
-2. **強制防緩存「↻ 同步」按鈕**：只要係連結咗 Google 試算表嘅旅程，頂部分頁列右邊會自動出現一粒**「↻ 同步」**掣，每次點擊都會強制繞過 Google 緩存拉取最新一秒嘅修改。
-3. **雙模式「分享」快捷按鈕**：每個旅程頁面右上方均設有**「分享」**掣，無論係雲端試算表旅程定純本機旅程，都可以一鍵生成專屬連結或 QR Code 傳送給旅伴匯入！
