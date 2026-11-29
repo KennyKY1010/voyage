@@ -3,7 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-    <title>VOYAGE v5.2 • Tripsy 級智能旅遊手冊</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="VOYAGE">
+    <title>VOYAGE</title>
+    <link id="dynamic-favicon" rel="icon" href="">
+    <link id="dynamic-apple-icon" rel="apple-touch-icon" href="">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -59,20 +63,20 @@
 <body class="bg-slate-50 dark:bg-oled-bg text-slate-800 dark:text-zinc-100 antialiased selection:bg-blue-500/20 overflow-x-hidden transition-colors duration-200">
 
     <!-- ===================================================================== -->
-    <!-- 頂部導航列                                                            -->
+    <!-- 頂部極簡導航列：只保留「≡ 抽屜」+「完整旅程標題」+「旅遊錢包」       -->
     <!-- ===================================================================== -->
-    <header class="sticky top-0 z-30 bg-white/90 dark:bg-oled-bg/90 backdrop-blur-md border-b border-slate-200/80 dark:border-oled-border px-4 py-3 flex items-center justify-between">
-        <div class="flex items-center gap-3 min-w-0">
-            <button onclick="toggleDrawer(true)" aria-label="開啟主選單" class="p-2 -ml-2 rounded-xl hover:bg-slate-100 dark:hover:bg-oled-subtle text-slate-800 dark:text-zinc-100 active:scale-95 transition">
+    <header class="sticky top-0 z-30 bg-white/90 dark:bg-oled-bg/90 backdrop-blur-md border-b border-slate-200/80 dark:border-oled-border px-4 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0 flex-1">
+            <button onclick="toggleDrawer(true)" aria-label="開啟最近旅程" class="p-2 -ml-2 rounded-xl hover:bg-slate-100 dark:hover:bg-oled-subtle text-slate-800 dark:text-zinc-100 active:scale-95 transition shrink-0">
                 <i class="ph-bold ph-list text-xl"></i>
             </button>
 
-            <div onclick="openTripsHub()" title="點擊管理所有旅程" class="min-w-0 cursor-pointer group">
+            <div onclick="openTripsArchive()" title="開啟旅程典藏館" class="min-w-0 flex-1 cursor-pointer group">
                 <div class="flex items-center gap-2">
-                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-blue-600 dark:text-blue-400">VOYAGE v5.2</span>
-                    <span id="offline-pill" class="hidden text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400">離線閱讀中</span>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-blue-600 dark:text-blue-400">VOYAGE v6.01</span>
+                    <span id="offline-pill" class="hidden text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400">離線閱讀</span>
                 </div>
-                <div class="flex items-center gap-1">
+                <div class="flex items-center gap-1 min-w-0">
                     <h1 id="header-trip-title" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition">
                         2026 • 東京親子鐵道美食之旅
                     </h1>
@@ -81,34 +85,28 @@
             </div>
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
-            <button onclick="openTripsHub()" title="我的旅程大廳" class="p-2 rounded-xl bg-slate-100 dark:bg-oled-subtle hover:bg-slate-200 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 active:scale-95 transition">
-                <i class="ph-bold ph-squares-four text-base"></i>
-            </button>
-            <button onclick="syncCurrentTrip()" title="重新同步試算表資料" class="p-2 rounded-xl bg-slate-100 dark:bg-oled-subtle hover:bg-slate-200 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 active:scale-95 transition">
-                <i id="sync-icon" class="ph-bold ph-arrows-clockwise text-base"></i>
-            </button>
-            <button onclick="openModal('wallet-modal')" class="flex items-center gap-1.5 bg-slate-900 dark:bg-white hover:opacity-90 active:scale-95 text-white dark:text-black text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm transition">
-                <i class="ph-fill ph-wallet text-amber-400 dark:text-blue-600 text-base"></i>
-                <span>旅遊錢包</span>
-            </button>
-        </div>
+        <button onclick="openModal('wallet-modal')" class="shrink-0 flex items-center gap-1.5 bg-slate-900 dark:bg-white hover:opacity-90 active:scale-95 text-white dark:text-black text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm transition">
+            <i class="ph-fill ph-wallet text-amber-400 dark:text-blue-600 text-base"></i>
+            <span>旅遊錢包</span>
+            <span id="wallet-alert-dot" class="hidden w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+        </button>
     </header>
 
     <!-- ===================================================================== -->
-    <!-- ≡ 側邊滑出選單                                                        -->
+    <!-- ≡ 側邊滑出抽屜：100% 專注「最近旅程」+「旅程典藏館」&「系統設定」入口  -->
     <!-- ===================================================================== -->
     <div id="drawer-backdrop" onclick="toggleDrawer(false)" class="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs hidden opacity-0 transition-opacity duration-300"></div>
     <aside id="side-drawer" class="fixed top-0 left-0 bottom-0 z-50 w-[290px] max-w-[82vw] bg-white dark:bg-oled-card border-r border-slate-200 dark:border-oled-border -translate-x-full flex flex-col justify-between shadow-2xl">
-        <div class="p-5 space-y-6 overflow-y-auto">
-            <div class="flex items-center justify-between">
+        <div class="p-5 flex-1 flex flex-col min-h-0">
+            <!-- 品牌標頭 -->
+            <div class="flex items-center justify-between pb-5 border-b border-slate-100 dark:border-oled-border shrink-0">
                 <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-sm">
-                        <i class="ph-fill ph-compass text-lg"></i>
+                    <div id="drawer-logo-badge" class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-sm">
+                        <i id="drawer-logo-icon" class="ph-fill ph-compass text-xl"></i>
                     </div>
                     <div>
-                        <div class="font-black text-sm tracking-wide text-slate-900 dark:text-white">VOYAGE v5.2</div>
-                        <div class="text-[11px] text-slate-500 dark:text-zinc-400">Tripsy 級私人旅遊手冊</div>
+                        <div class="font-black text-base tracking-wide text-slate-900 dark:text-white">VOYAGE</div>
+                        <div class="text-[11px] text-slate-500 dark:text-zinc-400">私人旅遊手冊 • v6.01</div>
                     </div>
                 </div>
                 <button onclick="toggleDrawer(false)" class="p-1.5 rounded-lg bg-slate-100 dark:bg-oled-subtle text-slate-500 dark:text-zinc-400">
@@ -116,277 +114,268 @@
                 </button>
             </div>
 
-            <!-- 外觀主題切換 -->
-            <div class="space-y-2">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">外觀主題</div>
-                <div class="grid grid-cols-3 gap-1.5 bg-slate-100 dark:bg-oled-bg p-1 rounded-xl border border-transparent dark:border-oled-border">
-                    <button onclick="setTheme('auto')" id="theme-btn-auto" class="flex items-center justify-center gap-1 py-2 rounded-lg text-xs font-bold transition">
-                        <i class="ph-fill ph-device-mobile text-emerald-500"></i> 系統
-                    </button>
-                    <button onclick="setTheme('light')" id="theme-btn-light" class="flex items-center justify-center gap-1 py-2 rounded-lg text-xs font-bold transition">
-                        <i class="ph-fill ph-sun text-amber-500"></i> 簡約白
-                    </button>
-                    <button onclick="setTheme('dark')" id="theme-btn-dark" class="flex items-center justify-center gap-1 py-2 rounded-lg text-xs font-bold transition">
-                        <i class="ph-fill ph-moon-stars text-blue-400"></i> 純黑
+            <!-- 最近旅程清單 -->
+            <div class="py-4 flex-1 overflow-y-auto space-y-2.5">
+                <div class="flex items-center justify-between px-1">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">最近旅程</span>
+                    <button onclick="toggleDrawer(false); openTripsArchive()" class="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline">
+                        全部旅程
                     </button>
                 </div>
+                <div id="drawer-trip-list" class="space-y-2"></div>
             </div>
 
-            <!-- 文字大小調整 -->
-            <div class="space-y-2">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">閱讀字體大小</div>
-                <div class="grid grid-cols-3 gap-1.5 bg-slate-100 dark:bg-oled-bg p-1 rounded-xl border border-transparent dark:border-oled-border">
-                    <button onclick="setFontSize('normal')" id="font-btn-normal" class="py-1.5 rounded-lg text-xs font-bold transition">標準</button>
-                    <button onclick="setFontSize('large')" id="font-btn-large" class="py-1.5 rounded-lg text-sm font-bold transition">放大</button>
-                    <button onclick="setFontSize('xlarge')" id="font-btn-xlarge" class="py-1.5 rounded-lg text-base font-bold transition">特大</button>
-                </div>
-            </div>
-
-            <!-- 我的行程庫 -->
-            <div class="space-y-2">
-                <div class="flex items-center justify-between">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">我的行程庫</span>
-                    <button onclick="toggleDrawer(false); openTripsHub()" class="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1">
-                        <i class="ph-bold ph-squares-four"></i> 管理大廳
-                    </button>
-                </div>
-                <div id="drawer-trip-list" class="space-y-1.5"></div>
-            </div>
-
-            <!-- 工具與設定 -->
-            <div class="space-y-1.5 pt-2 border-t border-slate-100 dark:border-oled-border">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-2">工具與設定</div>
-                
-                <button onclick="toggleDrawer(false); openModal('import-modal')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-oled-subtle transition">
-                    <i class="ph-bold ph-file-xls text-emerald-600 text-base"></i>
-                    <span>連結 Google Sheet 試算表</span>
-                </button>
-
-                <button onclick="toggleDrawer(false); openModal('share-modal')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-oled-subtle transition">
-                    <i class="ph-bold ph-qr-code text-blue-600 text-base"></i>
-                    <span>跨裝置同步 / 分享給旅伴</span>
-                </button>
-
-                <button onclick="toggleOfflineMode()" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-oled-subtle transition">
-                    <span class="flex items-center gap-3">
-                        <i class="ph-bold ph-airplane text-amber-500 text-base"></i>
-                        <span>離線閱讀測試模式</span>
+            <!-- 底部兩大功能主入口：旅程典藏館 & 系統設定 -->
+            <div class="pt-3 border-t border-slate-100 dark:border-oled-border space-y-2 shrink-0">
+                <button onclick="toggleDrawer(false); openTripsArchive()" class="w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold bg-blue-50 dark:bg-blue-950/35 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-950/50 transition">
+                    <span class="flex items-center gap-2.5">
+                        <i class="ph-fill ph-books text-base"></i>
+                        <span>旅程典藏館（建立 / 管理）</span>
                     </span>
-                    <span id="drawer-offline-status" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 dark:bg-zinc-800">關閉</span>
+                    <i class="ph-bold ph-caret-right"></i>
+                </button>
+
+                <button onclick="toggleDrawer(false); openModal('settings-modal')" class="w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold bg-slate-100 dark:bg-oled-subtle text-slate-800 dark:text-zinc-100 hover:bg-slate-200 dark:hover:bg-zinc-800 transition">
+                    <span class="flex items-center gap-2.5">
+                        <i class="ph-fill ph-gear-six text-slate-600 dark:text-zinc-300 text-base"></i>
+                        <span>系統設定與專屬 Logo</span>
+                    </span>
+                    <i class="ph-bold ph-caret-right text-slate-400"></i>
                 </button>
             </div>
         </div>
 
-        <div class="p-4 border-t border-slate-100 dark:border-oled-border bg-slate-50/70 dark:bg-oled-bg/50 space-y-2.5">
-            <div class="flex items-start gap-2 text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
-                <i class="ph-fill ph-shield-check text-emerald-500 text-base shrink-0 mt-0.5"></i>
-                <span>所有行程資料僅儲存於你的個人裝置與專屬試算表，不經任何第三方伺服器。</span>
-            </div>
-            <div class="pt-2 border-t border-slate-200/60 dark:border-oled-border/80 text-[10px] font-semibold text-slate-400 dark:text-zinc-500 flex flex-col gap-0.5">
-                <span>Copyright © Kenny.Y 2026</span>
-                <span class="text-blue-600/80 dark:text-blue-400/80">Powered by Google Gemini</span>
-            </div>
+        <div class="p-4 border-t border-slate-100 dark:border-oled-border bg-slate-50/70 dark:bg-oled-bg/50 text-[10px] font-semibold text-slate-400 dark:text-zinc-500 flex items-center justify-between">
+            <span>Copyright © Kenny.Y 2026</span>
+            <span class="text-blue-600/80 dark:text-blue-400/80">Powered by Google Gemini</span>
         </div>
     </aside>
 
     <!-- ===================================================================== -->
-    <!-- 響應式雙欄主畫布：100% 乾淨原生 Google Maps + 地圖外獨立控制列       -->
+    <!-- 響應式雙欄主畫布                                                      -->
     <!-- ===================================================================== -->
-    <main class="flex flex-col lg:flex-row h-[calc(100vh-57px)] overflow-hidden">
+    <main class="max-w-7xl mx-auto lg:grid lg:grid-cols-12 lg:gap-6 lg:p-6">
 
-        <section id="map-wrapper" class="relative w-full lg:w-1/2 h-[35vh] min-h-[220px] lg:h-full bg-slate-200 dark:bg-zinc-900 shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-oled-border z-10 overflow-hidden">
-            <iframe id="google-native-map"
-                    class="w-full h-full border-0"
-                    loading="lazy"
-                    referrerpolicy="no-referrer-when-downgrade"
-                    src="https://maps.google.com/maps?q=%E6%96%B0%E5%AE%BF%E9%A7%85&t=&z=15&ie=UTF8&iwloc=&output=embed">
-            </iframe>
-        </section>
+        <!-- 左/上欄：100% 無遮擋原生 Google 地圖 + 地圖外獨立控制列 -->
+        <section class="lg:col-span-5 lg:sticky lg:top-20 lg:self-start z-20">
+            <div id="map-wrapper" class="relative w-full h-[250px] sm:h-[310px] lg:h-[calc(100vh-11rem)] bg-slate-200 dark:bg-oled-card lg:rounded-t-3xl overflow-hidden border-b lg:border border-slate-200 dark:border-oled-border shadow-sm">
+                <iframe id="google-native-map"
+                        class="w-full h-full border-0"
+                        loading="lazy"
+                        referrerpolicy="no-referrer-when-downgrade"
+                        src="https://maps.google.com/maps?q=%E6%96%B0%E5%AE%BF%E9%A7%85&t=&z=15&ie=UTF8&iwloc=&output=embed">
+                </iframe>
+            </div>
 
-        <!-- 右側 / 下方：獨立地圖控制條 + 行程時間軸與清單區 -->
-        <section class="flex-1 lg:w-1/2 flex flex-col h-full bg-slate-50 dark:bg-oled-bg overflow-hidden">
-
-            <!-- 地圖以外的獨立狀態與路線控制列（完全不遮擋地圖） -->
-            <div class="bg-slate-100/90 dark:bg-oled-bg border-b border-slate-200/80 dark:border-oled-border px-4 py-2 flex items-center justify-between gap-2 shrink-0">
-                <div class="inline-flex items-center gap-1.5 min-w-0 text-xs font-bold text-slate-700 dark:text-zinc-200">
-                    <i class="ph-fill ph-map-pin text-blue-600 dark:text-blue-400 text-sm shrink-0"></i>
-                    <span id="map-day-badge" class="truncate">新宿駅</span>
+            <!-- 地圖外獨立路線控制列 -->
+            <div class="bg-slate-100/90 dark:bg-oled-subtle px-3.5 py-2.5 border-b lg:border-x lg:border-b border-slate-200 dark:border-oled-border lg:rounded-b-3xl flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <i class="ph-fill ph-map-pin text-rose-500 text-sm shrink-0"></i>
+                    <span id="map-day-badge" class="text-xs font-bold text-slate-700 dark:text-zinc-200 truncate">新宿駅</span>
                 </div>
 
-                <div class="flex items-center gap-1.5 shrink-0">
-                    <button id="toggle-route-preview-btn"
-                            onclick="toggleFullDayRouteInMap()"
+                <div class="flex items-center gap-2 shrink-0">
+                    <button id="toggle-route-preview-btn" onclick="toggleFullDayRouteInMap()"
                             class="bg-white dark:bg-oled-card hover:bg-slate-50 text-slate-800 dark:text-zinc-100 border border-slate-200 dark:border-oled-border text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-2xs flex items-center gap-1 active:scale-95 transition">
                         <i id="toggle-route-icon" class="ph-fill ph-path text-blue-600 dark:text-blue-400 text-xs"></i>
                         <span id="toggle-route-text">預覽全日路線</span>
                     </button>
 
                     <a id="full-day-gmaps-link"
-                       href="https://maps.google.com/maps?q=%E6%96%B0%E5%AE%BF%E9%A7%85"
+                       href="https://maps.google.com/maps"
                        onclick="handleFullDayRouteClick(event)"
-                       class="bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-2xs flex items-center gap-1 active:scale-95 transition">
+                       class="bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg shadow-xs flex items-center gap-1 active:scale-95 transition">
                         <i class="ph-fill ph-navigation-arrow text-xs"></i>
                         <span>開 App 導航</span>
                     </a>
                 </div>
             </div>
+        </section>
 
-            <div class="bg-white dark:bg-oled-card border-b border-slate-200/80 dark:border-oled-border px-4 pt-2.5 pb-2 shrink-0">
-                <div class="flex items-center justify-between gap-2 mb-2.5">
-                    <div class="inline-flex bg-slate-100 dark:bg-oled-bg p-1 rounded-xl w-full sm:w-auto border border-transparent dark:border-oled-border">
+        <!-- 右/下欄：行程與資料核心互動區 -->
+        <section class="lg:col-span-7 flex flex-col min-h-[60vh]">
+            <!-- 導航分頁 Tabs + Day 選擇膠囊 -->
+            <div class="sticky top-[57px] z-20 bg-white/95 dark:bg-oled-bg/95 backdrop-blur-md border-b border-slate-200/80 dark:border-oled-border px-4 pt-3 pb-2.5 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex bg-slate-100 dark:bg-oled-subtle p-1 rounded-xl w-full sm:w-auto">
                         <button onclick="switchMainTab('itinerary')" id="tab-itinerary" class="flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-oled-card text-slate-900 dark:text-white shadow-sm transition flex items-center justify-center gap-1.5">
-                            <i class="ph-bold ph-calendar-blank text-blue-600 dark:text-blue-400"></i>
+                            <i class="ph-bold ph-calendar-check text-blue-600 dark:text-blue-400"></i>
                             <span>每日行程</span>
                         </button>
                         <button onclick="switchMainTab('shopping')" id="tab-shopping" class="flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs font-bold text-slate-500 dark:text-zinc-400 transition flex items-center justify-center gap-1.5">
-                            <i class="ph-bold ph-shopping-bag"></i>
+                            <i class="ph-bold ph-shopping-bag text-rose-500"></i>
                             <span>購物手信</span>
-                            <span id="shopping-badge" class="bg-rose-500 text-white text-[10px] px-1.5 py-0.2 rounded-full">0/0</span>
+                            <span id="shopping-badge" class="text-[10px] px-1.5 py-0.2 rounded-full bg-rose-500 text-white">0/0</span>
                         </button>
                         <button onclick="switchMainTab('budget')" id="tab-budget" class="flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs font-bold text-slate-500 dark:text-zinc-400 transition flex items-center justify-center gap-1.5">
-                            <i class="ph-bold ph-chart-pie-slice"></i>
+                            <i class="ph-bold ph-coins text-amber-500"></i>
                             <span>旅費統計</span>
                         </button>
                     </div>
                 </div>
 
-                <div id="day-selector-bar" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+                <!-- Day 選擇列 -->
+                <div id="day-selector-bar" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
             </div>
 
-            <div id="scroll-container" class="flex-1 overflow-y-auto px-4 py-4 space-y-4 pb-24">
-                <div id="view-itinerary" class="space-y-1"></div>
-                <div id="view-shopping" class="hidden space-y-4"></div>
+            <!-- 內容視圖容器 -->
+            <div class="p-4 sm:p-5 flex-1">
+                <div id="view-itinerary" class="space-y-3.5"></div>
+                <div id="view-shopping" class="hidden space-y-3"></div>
                 <div id="view-budget" class="hidden space-y-4"></div>
             </div>
         </section>
     </main>
 
     <!-- ===================================================================== -->
-    <!-- Modal 1: 一表走天涯匯入                                               -->
+    <!-- Modal 1: 匯入 Google Sheet 試算表                                     -->
     <!-- ===================================================================== -->
     <div id="import-modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-white dark:bg-oled-card w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-oled-border max-h-[90vh] flex flex-col overflow-hidden">
             <div class="px-5 py-4 border-b border-slate-100 dark:border-oled-border flex items-center justify-between">
                 <div class="flex items-center gap-2">
                     <i class="ph-fill ph-file-xls text-emerald-500 text-xl"></i>
-                    <h2 class="font-bold text-base text-slate-900 dark:text-white">匯入個人 Google Sheet 行程</h2>
+                    <h2 class="font-bold text-base text-slate-900 dark:text-white">匯入專屬 Google 試算表</h2>
                 </div>
-                <button onclick="closeModal('import-modal')" class="p-1.5 rounded-full bg-slate-100 dark:bg-oled-subtle text-slate-500 dark:text-zinc-400">
+                <button onclick="closeModal('import-modal')" class="p-1.5 rounded-full bg-slate-100 dark:bg-oled-subtle text-slate-500">
                     <i class="ph-bold ph-x text-base"></i>
                 </button>
             </div>
 
-            <div class="p-5 overflow-y-auto space-y-5 text-xs">
-                <div class="bg-emerald-500/10 border border-emerald-500/25 rounded-2xl p-4 space-y-3">
-                    <div class="flex items-center justify-between gap-3">
-                        <div class="space-y-1">
-                            <div class="font-bold text-emerald-700 dark:text-emerald-400 text-sm">第 1 步：取得「一路向下填」垂直範本</div>
-                            <p class="text-slate-600 dark:text-zinc-300 leading-relaxed">
-                                專為習慣向下分日填寫設計！只需 5 欄，見到 [Day 1]、[Day 2]、[購物手信] 自動分組，絕無 #ERROR!。
-                            </p>
-                        </div>
-                        <a id="real-download-csv-btn"
-                           href="#"
-                           download="VOYAGE_垂直行程範本_KennyY2026.csv"
-                           onclick="showToast('已觸發檔案下載！請查看瀏覽器下載項目')"
-                           class="shrink-0 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold px-3.5 py-2.5 rounded-xl shadow-sm flex items-center gap-1.5 transition">
-                            <i class="ph-bold ph-download-simple text-base"></i>
-                            <span>下載檔案</span>
+            <div class="p-5 overflow-y-auto space-y-4 text-xs">
+                <div class="bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/40 rounded-2xl p-3.5 space-y-2.5">
+                    <div class="font-bold text-emerald-900 dark:text-emerald-300 flex items-center justify-between">
+                        <span>第 1 步：取得「一路向下填」垂直試算表範本</span>
+                        <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-600 text-white">無公式錯誤</span>
+                    </div>
+                    <p class="text-slate-600 dark:text-zinc-400 leading-relaxed">
+                        只需 5 欄向下填寫！用方括號 <code class="font-bold text-emerald-700 dark:text-emerald-300">[機票酒店]</code>、<code class="font-bold text-emerald-700 dark:text-emerald-300">[Day 1]</code>、<code class="font-bold text-emerald-700 dark:text-emerald-300">[購物手信]</code> 分段即可自動歸類。
+                    </p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <a id="real-download-csv-btn" download="VOYAGE_行程範本.csv" href="#"
+                           class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 shadow-xs transition">
+                            <i class="ph-bold ph-download-simple text-sm"></i>
+                            <span>下載 CSV 範本</span>
                         </a>
+                        <button onclick="copyTemplateToClipboard()"
+                                class="bg-white dark:bg-oled-subtle text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition">
+                            <i class="ph-bold ph-copy text-sm"></i>
+                            <span>一鍵複製表格</span>
+                        </button>
                     </div>
-                    <button onclick="copyTemplateToClipboard()" class="w-full py-2 rounded-xl bg-white/80 dark:bg-oled-bg border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 font-bold flex items-center justify-center gap-1.5 active:scale-95 transition">
-                        <i class="ph-bold ph-copy"></i>
-                        <span>一鍵複製範本表格（直接貼入 Google 試算表）</span>
-                    </button>
-                </div>
-
-                <div class="bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/50 rounded-2xl p-4 space-y-2 text-slate-700 dark:text-zinc-300">
-                    <div class="font-bold text-blue-700 dark:text-blue-400 text-sm flex items-center gap-1.5">
-                        <i class="ph-fill ph-sparkle"></i> 第 2 步：上傳 Google Drive 並取得連結
-                    </div>
-                    <ol class="list-decimal list-inside space-y-1.5 leading-relaxed">
-                        <li>將填好嘅範本上傳至你的 Google Drive，用 <strong>Google 試算表</strong> 開啟。</li>
-                        <li>點擊左上角 <strong>「檔案」</strong> → <strong>「分享」</strong> → <strong>「發佈到網路」</strong>。</li>
-                        <li>格式揀 <strong>「逗號分隔值 (.csv)」</strong> 按「發佈」，貼上該<strong>單一網址</strong>即可！</li>
-                    </ol>
                 </div>
 
                 <div class="space-y-3">
                     <div>
-                        <label class="block font-bold text-slate-700 dark:text-zinc-300 mb-1">行程名稱（例如：2026 北海道自駕遊）</label>
-                        <input type="text" id="import-trip-name" placeholder="輸入行程顯示名稱" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-oled-border bg-slate-50 dark:bg-oled-bg text-slate-900 dark:text-white focus:border-blue-500 focus:outline-none">
+                        <label class="block font-bold text-slate-700 dark:text-zinc-300 mb-1">行程名稱（加上年份如 2026 會自動歸類）</label>
+                        <input type="text" id="import-trip-name" placeholder="例如：2026 • 京阪神 6 天親子遊"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-oled-border bg-slate-50 dark:bg-oled-bg text-slate-900 dark:text-white focus:outline-none focus:border-blue-500">
                     </div>
-
                     <div>
-                        <label class="block font-bold text-slate-700 dark:text-zinc-300 mb-1">Google 試算表發佈連結 <span class="text-rose-500">*只需貼一條網址</span></label>
-                        <input type="url" id="import-itinerary-csv" placeholder="貼上 https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-oled-border bg-slate-50 dark:bg-oled-bg text-slate-900 dark:text-white focus:border-blue-500 focus:outline-none">
+                        <label class="block font-bold text-slate-700 dark:text-zinc-300 mb-1">Google 試算表「發佈到網路」的 CSV 連結</label>
+                        <input type="url" id="import-itinerary-csv" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-oled-border bg-slate-50 dark:bg-oled-bg text-slate-900 dark:text-white focus:outline-none focus:border-blue-500">
                     </div>
-
-                    <button onclick="importNewGoogleSheet()" class="w-full bg-blue-600 hover:bg-blue-700 active:scale-98 text-white font-bold py-3 rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm">
-                        <i class="ph-bold ph-cloud-arrow-down text-base"></i>
-                        <span>一鍵自動分類並建立專屬手冊</span>
-                    </button>
                 </div>
 
-                <div class="pt-3 border-t border-slate-100 dark:border-oled-border space-y-1.5 text-[11px] text-slate-500 dark:text-zinc-400">
-                    <div class="font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
-                        <i class="ph-fill ph-lightbulb text-amber-500"></i> 垂直分段填寫秘訣（用方括號分隔，絕無 #ERROR!）：
-                    </div>
-                    <div>• 寫一行 <code class="text-blue-500 font-bold">[Day 1]</code> → 下面全部自動排入 Day 1（不按順序填亦會自動排好）</div>
-                    <div>• 寫一行 <code class="text-rose-500 font-bold">[購物手信]</code> → 下面全部自動入購物清單</div>
-                    <div>• 寫一行 <code class="text-amber-500 font-bold">[機票酒店]</code> → 下面全部自動存入旅遊錢包</div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ===================================================================== -->
-    <!-- Modal 2: 跨裝置同步與分享給旅伴                                       -->
-    <!-- ===================================================================== -->
-    <div id="share-modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div class="bg-white dark:bg-oled-card w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-oled-border overflow-hidden">
-            <div class="px-5 py-4 border-b border-slate-100 dark:border-oled-border flex items-center justify-between">
-                <h2 class="font-bold text-base text-slate-900 dark:text-white">同步至另一部手機 / 分享給旅伴</h2>
-                <button onclick="closeModal('share-modal')" class="p-1.5 rounded-full bg-slate-100 dark:bg-oled-subtle text-slate-500">
-                    <i class="ph-bold ph-x text-base"></i>
+                <button onclick="importNewGoogleSheet()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-md transition text-sm">
+                    確認匯入並建立行程
                 </button>
             </div>
-            <div class="p-5 space-y-4 text-center">
-                <p class="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed">
-                    使用另一部手機掃描以下 QR Code，或傳送專屬連結，即可將<strong>目前正在檢視的行程</strong>同步至該裝置。
-                </p>
-                <div class="inline-block bg-white p-3 rounded-2xl shadow-md border border-slate-100">
-                    <div id="qrcode-box"></div>
-                </div>
-                <div class="pt-2">
-                    <button onclick="copyShareTripLink()" class="w-full bg-slate-900 dark:bg-white text-white dark:text-black font-bold py-3 rounded-xl text-xs flex items-center justify-center gap-2 active:scale-95 transition">
-                        <i class="ph-bold ph-share-network text-base"></i>
-                        <span>複製行程同步連結</span>
-                    </button>
-                </div>
-                <p class="text-[11px] text-slate-400 dark:text-zinc-500 flex items-center justify-center gap-1">
-                    <i class="ph-fill ph-lock-key text-emerald-500"></i>
-                    <span>只有收到此連結的旅伴才能載入此行程，保障個人私隱。</span>
-                </p>
-            </div>
         </div>
     </div>
 
     <!-- ===================================================================== -->
-    <!-- Modal 3: 旅遊錢包 Trip Wallet                                         -->
+    <!-- Modal 2: 跨裝置 QR Code 分享                                          -->
+    <!-- ===================================================================== -->
+    <div id="share-modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-oled-card w-full max-w-sm rounded-3xl p-6 text-center space-y-4 shadow-2xl border border-slate-200 dark:border-oled-border">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-base text-slate-900 dark:text-white">分享給旅伴 / 另一部手機</h3>
+                <button onclick="closeModal('share-modal')" class="p-1.5 rounded-full bg-slate-100 dark:bg-oled-subtle text-slate-500">
+                    <i class="ph-bold ph-x text-sm"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-zinc-400">用另一部手機相機掃描下方 QR Code，即可即時載入同一份雲端行程！</p>
+            <div class="bg-white p-4 rounded-2xl inline-block border border-slate-200 mx-auto">
+                <div id="qrcode-box"></div>
+            </div>
+            <button onclick="copyShareTripLink()" class="w-full bg-blue-600 text-white font-bold py-3 rounded-2xl text-xs flex items-center justify-center gap-1.5">
+                <i class="ph-bold ph-link"></i>
+                <span>複製專屬同步網址</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- Modal 3: 旅遊錢包 Trip Wallet（含離/入境時間 + 48小時預辦登機提醒）    -->
     <!-- ===================================================================== -->
     <div id="wallet-modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div class="bg-white dark:bg-oled-card w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-oled-border max-h-[88vh] flex flex-col overflow-hidden">
+        <div class="bg-white dark:bg-oled-card w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-oled-border max-h-[90vh] flex flex-col overflow-hidden">
             <div class="px-5 py-4 border-b border-slate-100 dark:border-oled-border flex items-center justify-between bg-slate-900 dark:bg-black text-white">
                 <div class="flex items-center gap-2">
                     <i class="ph-fill ph-wallet text-amber-400 text-xl"></i>
-                    <h2 class="font-bold text-base">旅遊錢包 Trip Wallet</h2>
+                    <div>
+                        <h2 class="font-bold text-base">旅遊錢包 Trip Wallet</h2>
+                        <p class="text-[10px] text-slate-400">登機憑證 • 48小時預辦登機提醒 • 酒店地址</p>
+                    </div>
                 </div>
-                <button onclick="closeModal('wallet-modal')" class="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white">
+                <div class="flex items-center gap-1.5">
+                    <button onclick="openAddWalletItemModal()" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1">
+                        <i class="ph-bold ph-plus"></i> 新增
+                    </button>
+                    <button onclick="closeModal('wallet-modal')" class="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white">
+                        <i class="ph-bold ph-x text-base"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="wallet-content" class="p-5 overflow-y-auto space-y-3.5 bg-slate-50 dark:bg-oled-bg"></div>
+        </div>
+    </div>
+
+    <!-- 新增航班或酒店憑證 Modal -->
+    <div id="edit-wallet-modal" class="fixed inset-0 z-[55] hidden bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white dark:bg-oled-card w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-oled-border overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 dark:border-oled-border flex items-center justify-between">
+                <h3 class="font-bold text-base text-slate-900 dark:text-white">新增旅遊錢包憑證</h3>
+                <button onclick="closeModal('edit-wallet-modal')" class="p-1.5 rounded-full bg-slate-100 dark:bg-oled-subtle text-slate-500">
                     <i class="ph-bold ph-x text-base"></i>
                 </button>
             </div>
-            <div id="wallet-content" class="p-5 overflow-y-auto space-y-3.5 bg-slate-50 dark:bg-oled-bg"></div>
+            <div class="p-5 space-y-3 text-xs">
+                <div>
+                    <label class="block font-bold text-slate-600 dark:text-zinc-400 mb-1">憑證類型</label>
+                    <select id="wallet-input-type" onchange="toggleFlightTimeFields()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-oled-border bg-slate-50 dark:bg-oled-bg text-slate-900 dark:text-white font-bold">
+                        <option value="flight">✈️ 航班機票（支援 48 小時預辦登機提醒）</option>
+                        <option value="hotel">🏨 酒店住宿憑證</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 dark:text-zinc-400 mb-1">標題（例如：國泰航空 CX504 / 新宿酒店）</label>
+                    <input type="text" id="wallet-input-title" placeholder="輸入航班號或酒店名稱" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-oled-border bg-slate-50 dark:bg-oled-bg text-slate-900 dark:text-white font-semibold">
+                </div>
+                <div id="flight-times-box" class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block font-bold text-slate-600 dark:text-zinc-400 mb-1">離境起飛時間</label>
+                        <input type="datetime-local" id="wallet-input-dep" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-oled-border bg-slate-50 dark:bg-oled-bg text-slate-900 dark:text-white">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 dark:text-zinc-400 mb-1">入境抵達時間</label>
+                        <input type="datetime-local" id="wallet-input-arr" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-oled-border bg-slate-50 dark:bg-oled-bg text-slate-900 dark:text-white">
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 dark:text-zinc-400 mb-1">訂位代號 / 預約編號</label>
+                    <input type="text" id="wallet-input-code" placeholder="例如：PNR: K89X2P • T1 航廈" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-oled-border bg-slate-50 dark:bg-oled-bg text-slate-900 dark:text-white">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 dark:text-zinc-400 mb-1">當地地址（給司機看大字用）</label>
+                    <input type="text" id="wallet-input-addr" placeholder="輸入日文 / 韓文 / 英文地址" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-oled-border bg-slate-50 dark:bg-oled-bg text-slate-900 dark:text-white">
+                </div>
+                <button onclick="saveNewWalletItem()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-md text-sm mt-2">
+                    儲存至旅遊錢包
+                </button>
+            </div>
         </div>
     </div>
 
@@ -408,7 +397,7 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- Modal 5: Google Maps 外部開啟備援視窗                                 -->
+    <!-- Modal 5: Google Maps 路線備援開啟視窗                                 -->
     <!-- ===================================================================== -->
     <div id="gmaps-fallback-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeModal('gmaps-fallback-modal')">
         <div class="bg-white dark:bg-oled-card w-full max-w-md rounded-3xl p-5 space-y-4 shadow-2xl border border-slate-200 dark:border-oled-border" onclick="event.stopPropagation()">
@@ -438,18 +427,18 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- Modal 6: Tripsy 級「我的旅程大廳 (Trips Hub)」                        -->
+    <!-- Modal 6: 旅程典藏館 (Trips Archive) — 含年份分類 + 安全刪除確認       -->
     <!-- ===================================================================== -->
     <div id="trips-hub-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-slate-50 dark:bg-oled-bg w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-oled-border max-h-[92vh] flex flex-col overflow-hidden">
             <div class="px-5 py-4 bg-white dark:bg-oled-card border-b border-slate-200/80 dark:border-oled-border flex items-center justify-between">
                 <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center">
-                        <i class="ph-fill ph-airplane-takeoff text-lg"></i>
+                    <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
+                        <i class="ph-fill ph-books text-lg"></i>
                     </div>
                     <div>
-                        <h2 class="font-black text-base text-slate-900 dark:text-white">我的旅程大廳</h2>
-                        <p class="text-[11px] text-slate-500 dark:text-zinc-400">切換、建立、匯出備份或管理所有旅遊手冊</p>
+                        <h2 class="font-black text-base text-slate-900 dark:text-white">旅程典藏館</h2>
+                        <p class="text-[11px] text-slate-500 dark:text-zinc-400">按年份珍藏每一趟家庭旅程回憶</p>
                     </div>
                 </div>
                 <button onclick="closeModal('trips-hub-modal')" class="p-2 rounded-full bg-slate-100 dark:bg-oled-subtle text-slate-500 dark:text-zinc-400">
@@ -461,7 +450,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <button onclick="createBlankTripPrompt()" class="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 active:scale-98 text-white font-bold py-3 px-4 rounded-2xl text-xs shadow-sm transition">
                         <i class="ph-bold ph-plus-circle text-base"></i>
-                        <span>直接建立空白新旅程</span>
+                        <span>建立空白新旅程</span>
                     </button>
                     <button onclick="closeModal('trips-hub-modal'); openModal('import-modal')" class="flex items-center justify-center gap-2 bg-white dark:bg-oled-card hover:bg-slate-100 dark:hover:bg-oled-subtle text-slate-800 dark:text-zinc-100 border border-slate-200 dark:border-oled-border font-bold py-3 px-4 rounded-2xl text-xs transition">
                         <i class="ph-fill ph-file-xls text-emerald-500 text-base"></i>
@@ -469,7 +458,33 @@
                     </button>
                 </div>
 
+                <!-- 年份分類標籤列 -->
+                <div id="archive-year-tabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+
+                <!-- 旅程卡片網格 -->
                 <div id="trips-hub-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 安全刪除確認彈窗 (Delete Confirmation Modal) -->
+    <div id="confirm-delete-modal" class="fixed inset-0 z-[60] hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-oled-card w-full max-w-sm rounded-3xl p-6 text-center space-y-4 shadow-2xl border border-slate-200 dark:border-oled-border">
+            <div class="w-12 h-12 rounded-2xl bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+                <i class="ph-fill ph-warning-circle text-2xl"></i>
+            </div>
+            <div class="space-y-1.5">
+                <h3 class="font-black text-base text-slate-900 dark:text-white">確定要刪除此旅程？</h3>
+                <p id="confirm-delete-trip-name" class="text-xs font-bold text-rose-600 dark:text-rose-400"></p>
+                <p class="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">刪除後將無法復原，建議先匯出 CSV 備份。</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 pt-2">
+                <button onclick="closeModal('confirm-delete-modal')" class="py-3 rounded-2xl bg-slate-100 dark:bg-oled-subtle text-slate-700 dark:text-zinc-200 font-bold text-xs">
+                    取消保留
+                </button>
+                <button onclick="executeConfirmedDeleteTrip()" class="py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm">
+                    確認永久刪除
+                </button>
             </div>
         </div>
     </div>
@@ -591,6 +606,117 @@
         </div>
     </div>
 
+    <!-- ===================================================================== -->
+    <!-- Modal 9: 全新「系統設定頁 (Settings Page)」+ 自訂 App 圖示設計器       -->
+    <!-- ===================================================================== -->
+    <div id="settings-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-slate-50 dark:bg-oled-bg w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-oled-border max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-4 bg-white dark:bg-oled-card border-b border-slate-200/80 dark:border-oled-border flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="ph-fill ph-gear-six text-blue-600 text-xl"></i>
+                    <h2 class="font-black text-base text-slate-900 dark:text-white">系統設定與個人化</h2>
+                </div>
+                <button onclick="closeModal('settings-modal')" class="p-1.5 rounded-full bg-slate-100 dark:bg-oled-subtle text-slate-500">
+                    <i class="ph-bold ph-x text-base"></i>
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-5 text-xs">
+                <!-- 1. 外觀主題與閱讀字體 -->
+                <div class="bg-white dark:bg-oled-card rounded-2xl p-4 border border-slate-200/80 dark:border-oled-border space-y-4">
+                    <div class="space-y-2">
+                        <div class="font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
+                            <i class="ph-fill ph-paint-brush text-blue-500"></i> 外觀色彩模式
+                        </div>
+                        <div class="grid grid-cols-3 gap-1.5 bg-slate-100 dark:bg-oled-bg p-1 rounded-xl">
+                            <button onclick="setTheme('auto')" id="theme-btn-auto" class="flex items-center justify-center gap-1 py-2 rounded-lg text-xs font-bold transition">
+                                <i class="ph-fill ph-device-mobile text-emerald-500"></i> 跟隨系統
+                            </button>
+                            <button onclick="setTheme('light')" id="theme-btn-light" class="flex items-center justify-center gap-1 py-2 rounded-lg text-xs font-bold transition">
+                                <i class="ph-fill ph-sun text-amber-500"></i> 簡約白
+                            </button>
+                            <button onclick="setTheme('dark')" id="theme-btn-dark" class="flex items-center justify-center gap-1 py-2 rounded-lg text-xs font-bold transition">
+                                <i class="ph-fill ph-moon-stars text-blue-400"></i> 純黑 OLED
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2 pt-2 border-t border-slate-100 dark:border-oled-border">
+                        <div class="font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
+                            <i class="ph-fill ph-text-aa text-purple-500"></i> 閱讀字體大小
+                        </div>
+                        <div class="grid grid-cols-3 gap-1.5 bg-slate-100 dark:bg-oled-bg p-1 rounded-xl">
+                            <button onclick="setFontSize('normal')" id="font-btn-normal" class="py-1.5 rounded-lg text-xs font-bold transition">標準</button>
+                            <button onclick="setFontSize('large')" id="font-btn-large" class="py-1.5 rounded-lg text-sm font-bold transition">放大</button>
+                            <button onclick="setFontSize('xlarge')" id="font-btn-xlarge" class="py-1.5 rounded-lg text-base font-bold transition">特大</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. 自訂專屬 Web App 桌面 Logo 設計器 -->
+                <div class="bg-white dark:bg-oled-card rounded-2xl p-4 border border-slate-200/80 dark:border-oled-border space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div class="font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
+                            <i class="ph-fill ph-sparkle text-amber-500"></i> 自訂專屬 Web App 圖示 (Logo)
+                        </div>
+                        <span class="text-[10px] text-slate-400">加到主畫面時生效</span>
+                    </div>
+
+                    <div class="flex items-center gap-4 bg-slate-50 dark:bg-oled-bg p-3 rounded-2xl border border-slate-100 dark:border-oled-border">
+                        <div id="logo-preview-box" class="w-14 h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shrink-0 transition-all">
+                            <i id="logo-preview-icon" class="ph-fill ph-compass text-3xl"></i>
+                        </div>
+                        <div class="space-y-2 flex-1">
+                            <div class="flex items-center gap-1.5 flex-wrap" id="logo-icon-picker"></div>
+                            <div class="flex items-center gap-2" id="logo-color-picker"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. 雲端同步與數據管理 -->
+                <div class="bg-white dark:bg-oled-card rounded-2xl p-2 border border-slate-200/80 dark:border-oled-border divide-y divide-slate-100 dark:divide-oled-border">
+                    <button onclick="closeModal('settings-modal'); syncCurrentTrip()" class="w-full flex items-center justify-between px-3 py-3 text-left font-bold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-oled-subtle rounded-xl transition">
+                        <span class="flex items-center gap-2.5">
+                            <i id="sync-icon" class="ph-bold ph-arrows-clockwise text-blue-600 text-base"></i>
+                            <span>立即重新同步試算表資料</span>
+                        </span>
+                        <i class="ph-bold ph-caret-right text-slate-400"></i>
+                    </button>
+
+                    <button onclick="closeModal('settings-modal'); openModal('import-modal')" class="w-full flex items-center justify-between px-3 py-3 text-left font-bold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-oled-subtle rounded-xl transition">
+                        <span class="flex items-center gap-2.5">
+                            <i class="ph-bold ph-file-xls text-emerald-600 text-base"></i>
+                            <span>匯入新 Google Sheet 試算表</span>
+                        </span>
+                        <i class="ph-bold ph-caret-right text-slate-400"></i>
+                    </button>
+
+                    <button onclick="closeModal('settings-modal'); openModal('share-modal')" class="w-full flex items-center justify-between px-3 py-3 text-left font-bold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-oled-subtle rounded-xl transition">
+                        <span class="flex items-center gap-2.5">
+                            <i class="ph-bold ph-qr-code text-purple-600 text-base"></i>
+                            <span>跨裝置同步 / QR Code 分享給旅伴</span>
+                        </span>
+                        <i class="ph-bold ph-caret-right text-slate-400"></i>
+                    </button>
+
+                    <button onclick="toggleOfflineMode()" class="w-full flex items-center justify-between px-3 py-3 text-left font-bold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-oled-subtle rounded-xl transition">
+                        <span class="flex items-center gap-2.5">
+                            <i class="ph-bold ph-airplane text-amber-500 text-base"></i>
+                            <span>離線閱讀測試模式</span>
+                        </span>
+                        <span id="drawer-offline-status" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 dark:bg-zinc-800">關閉</span>
+                    </button>
+                </div>
+
+                <!-- 私隱保障說明 -->
+                <div class="flex items-start gap-2 px-1 text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
+                    <i class="ph-fill ph-shield-check text-emerald-500 text-base shrink-0 mt-0.5"></i>
+                    <span>所有行程與憑證資料僅儲存於你的個人裝置與專屬試算表，絕不經過第三方伺服器。</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- 底部 Toast 提示 -->
     <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-slate-900 dark:bg-white text-white dark:text-black text-xs font-bold px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-300 translate-y-2">
         <i class="ph-fill ph-check-circle text-emerald-400 dark:text-emerald-600 text-base"></i>
@@ -599,16 +725,29 @@
 
     <script>
         // =========================================================================
-        // 1. 內置示範行程資料庫
+        // 1. 內置示範行程資料庫（含年份標記與航班離/入境時間）
         // =========================================================================
         const DEFAULT_DEMO_TRIP = {
             id: "demo_tokyo_2026",
+            year: "2026",
             title: "2026 • 東京親子鐵道美食之旅",
             rate: 0.052,
             itineraryCsvUrl: "",
             wallet: [
-                { type: 'flight', title: '去程 • 國泰航空 CX504 (09:05 HKG → 14:20 NRT)', code: '訂位代號: K89X2P • T1 登機', localAddress: '成田国際空港 第2ターミナル' },
-                { type: 'hotel', title: '新宿格拉斯麗酒店 (哥斯拉酒店)', code: '預約號: #99482710 • 連住 4 晚含早餐', localAddress: '〒160-8466 東京都新宿区歌舞伎町1-19-1 ホテルグレイスリー新宿' }
+                {
+                    type: 'flight',
+                    title: '去程 • 國泰航空 CX504',
+                    departureTime: '2026-12-01T09:05',
+                    arrivalTime: '2026-12-01T14:20',
+                    code: '訂位代號: K89X2P • HKG T1 → NRT T2',
+                    localAddress: '成田国際空港 第2ターミナル'
+                },
+                {
+                    type: 'hotel',
+                    title: '新宿格拉斯麗酒店 (哥斯拉酒店)',
+                    code: '預約號: #99482710 • 連住 4 晚含早餐',
+                    localAddress: '〒160-8466 東京都新宿区歌舞伎町1-19-1 ホテルグレイスリー新宿'
+                }
             ],
             itinerary: [
                 {
@@ -660,38 +799,116 @@
         };
 
         // =========================================================================
-        // 2. 狀態管理與主題 / 字體控制
+        // 2. 狀態管理、主題、字體與自訂 Web App Logo 引擎
         // =========================================================================
-        const STORAGE_KEY = 'voyage_trips_v5';
+        const STORAGE_KEY = 'voyage_trips_v6';
         const THEME_KEY = 'voyage_theme_v5';
         const FONT_KEY = 'voyage_font_v5';
+        const LOGO_KEY = 'voyage_logo_v6';
+
+        const LOGO_ICONS = [
+            { id: 'compass', cls: 'ph-compass', svg: '<circle cx="12" cy="12" r="9" fill="none" stroke="white" stroke-width="2"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill="white"/>' },
+            { id: 'airplane-tilt', cls: 'ph-airplane-tilt', svg: '<path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" fill="white"/>' },
+            { id: 'globe-hemisphere-east', cls: 'ph-globe-hemisphere-east', svg: '<circle cx="12" cy="12" r="9" fill="none" stroke="white" stroke-width="2"/><path d="M3.6 9h16.8M3.6 15h16.8M11.5 3a17 17 0 0 0 0 18M12.5 3a17 17 0 0 1 0 18" fill="none" stroke="white" stroke-width="1.6"/>' },
+            { id: 'mountains', cls: 'ph-mountains', svg: '<polygon points="3 19 10 7 15 15 18 11 21 19 3 19" fill="white"/>' },
+            { id: 'suitcase-rolling', cls: 'ph-suitcase-rolling', svg: '<rect x="6" y="6" width="12" height="14" rx="2" fill="none" stroke="white" stroke-width="2"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" fill="none" stroke="white" stroke-width="2"/>' },
+            { id: 'train', cls: 'ph-train', svg: '<rect x="5" y="3" width="14" height="14" rx="3" fill="none" stroke="white" stroke-width="2"/><line x1="5" y1="11" x2="19" y2="11" stroke="white" stroke-width="2"/><circle cx="8.5" cy="14" r="1" fill="white"/><circle cx="15.5" cy="14" r="1" fill="white"/>' }
+        ];
+
+        const LOGO_COLORS = [
+            { id: 'blue', hex: '#2563eb', cls: 'bg-blue-600' },
+            { id: 'slate', hex: '#0f172a', cls: 'bg-slate-900' },
+            { id: 'emerald', hex: '#059669', cls: 'bg-emerald-600' },
+            { id: 'amber', hex: '#d97706', cls: 'bg-amber-600' },
+            { id: 'rose', hex: '#e11d48', cls: 'bg-rose-600' }
+        ];
 
         let state = {
             trips: {},
             currentTripId: 'demo_tokyo_2026',
             currentDay: 1,
             currentTab: 'itinerary',
+            archiveYearFilter: 'ALL',
+            pendingDeleteTripId: null,
             isOffline: false,
             isPreviewingFullRoute: false,
             theme: localStorage.getItem(THEME_KEY) || 'auto',
-            fontSize: localStorage.getItem(FONT_KEY) || 'normal'
+            fontSize: localStorage.getItem(FONT_KEY) || 'normal',
+            logo: JSON.parse(localStorage.getItem(LOGO_KEY) || '{"icon":"compass","color":"blue"}')
         };
 
         function toggleDrawer(open) {
             const drawer = document.getElementById('side-drawer');
             const backdrop = document.getElementById('drawer-backdrop');
+            if (!drawer || !backdrop) return;
+
             if (open) {
                 renderDrawerTripList();
                 backdrop.classList.remove('hidden');
-                setTimeout(() => {
+                requestAnimationFrame(() => {
                     backdrop.classList.remove('opacity-0');
                     drawer.classList.remove('-translate-x-full');
-                }, 10);
+                });
             } else {
                 backdrop.classList.add('opacity-0');
                 drawer.classList.add('-translate-x-full');
                 setTimeout(() => backdrop.classList.add('hidden'), 300);
             }
+        }
+
+        function applyCustomLogo() {
+            const iconObj = LOGO_ICONS.find(i => i.id === state.logo.icon) || LOGO_ICONS[0];
+            const colorObj = LOGO_COLORS.find(c => c.id === state.logo.color) || LOGO_COLORS[0];
+
+            const drawerBadge = document.getElementById('drawer-logo-badge');
+            const drawerIcon = document.getElementById('drawer-logo-icon');
+            const prevBox = document.getElementById('logo-preview-box');
+            const prevIcon = document.getElementById('logo-preview-icon');
+
+            if (drawerBadge) drawerBadge.className = `w-9 h-9 rounded-xl ${colorObj.cls} flex items-center justify-center text-white shadow-sm`;
+            if (drawerIcon) drawerIcon.className = `ph-fill ${iconObj.cls} text-xl`;
+            if (prevBox) prevBox.className = `w-14 h-14 rounded-2xl ${colorObj.cls} text-white flex items-center justify-center shadow-md shrink-0 transition-all`;
+            if (prevIcon) prevIcon.className = `ph-fill ${iconObj.cls} text-3xl`;
+
+            const svgMarkup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="180" height="180"><rect width="24" height="24" rx="5" fill="${colorObj.hex}"/>${iconObj.svg}</svg>`;
+            const dataUri = `data:image/svg+xml;utf8,${encodeURIComponent(svgMarkup)}`;
+            const fav = document.getElementById('dynamic-favicon');
+            const appleIcon = document.getElementById('dynamic-apple-icon');
+            if (fav) fav.href = dataUri;
+            if (appleIcon) appleIcon.href = dataUri;
+
+            renderLogoPickers();
+        }
+
+        function renderLogoPickers() {
+            const iconPicker = document.getElementById('logo-icon-picker');
+            const colorPicker = document.getElementById('logo-color-picker');
+            if (!iconPicker || !colorPicker) return;
+
+            iconPicker.innerHTML = LOGO_ICONS.map(ic => {
+                const active = ic.id === state.logo.icon;
+                return `
+                    <button onclick="updateLogo('icon', '${ic.id}')"
+                            class="w-8 h-8 rounded-lg flex items-center justify-center border transition ${active ? 'bg-slate-900 dark:bg-white text-white dark:text-black border-transparent' : 'bg-white dark:bg-oled-card text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-oled-border'}">
+                        <i class="ph-fill ${ic.cls} text-base"></i>
+                    </button>
+                `;
+            }).join('');
+
+            colorPicker.innerHTML = LOGO_COLORS.map(co => {
+                const active = co.id === state.logo.color;
+                return `
+                    <button onclick="updateLogo('color', '${co.id}')"
+                            class="w-6 h-6 rounded-full ${co.cls} transition ${active ? 'ring-2 ring-offset-2 ring-blue-500 dark:ring-offset-black scale-110' : 'opacity-80 hover:opacity-100'}"></button>
+                `;
+            }).join('');
+        }
+
+        function updateLogo(key, val) {
+            state.logo[key] = val;
+            localStorage.setItem(LOGO_KEY, JSON.stringify(state.logo));
+            applyCustomLogo();
+            showToast("已更新專屬 App 圖示設計！");
         }
 
         function setTheme(mode) {
@@ -742,14 +959,17 @@
         }
 
         // =========================================================================
-        // 3. 行程庫讀寫與切換
+        // 3. 儲存與讀取行程資料庫
         // =========================================================================
         function loadTrips() {
             try {
                 const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-                state.trips = { demo_tokyo_2026: DEFAULT_DEMO_TRIP, ...saved };
+                state.trips = {
+                    demo_tokyo_2026: JSON.parse(JSON.stringify(DEFAULT_DEMO_TRIP)),
+                    ...saved
+                };
             } catch (e) {
-                state.trips = { demo_tokyo_2026: DEFAULT_DEMO_TRIP };
+                state.trips = { demo_tokyo_2026: JSON.parse(JSON.stringify(DEFAULT_DEMO_TRIP)) };
             }
             if (!state.trips[state.currentTripId]) {
                 state.currentTripId = Object.keys(state.trips)[0] || 'demo_tokyo_2026';
@@ -786,7 +1006,7 @@
         }
 
         // =========================================================================
-        // 4. Google Maps 網頁內嵌全日路線預覽 + iOS/Android 雙平台原生 App 喚醒
+        // 4. Google Maps 雙平台原生導航與單點/全日路線切換引擎
         // =========================================================================
         const isAndroidDevice = /Android/i.test(navigator.userAgent);
 
@@ -817,8 +1037,8 @@
             updateRouteToggleButtonUI();
             const iframe = document.getElementById('google-native-map');
             const badge = document.getElementById('map-day-badge');
-            badge.innerText = query;
-            iframe.src = `https://maps.google.com/maps?q=${encodeURIComponent(query)}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
+            if (badge) badge.innerText = query;
+            if (iframe) iframe.src = `https://maps.google.com/maps?q=${encodeURIComponent(query)}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
         }
 
         function updateRouteToggleButtonUI() {
@@ -869,8 +1089,8 @@
             const daddr = places.slice(1).map(p => encodeURIComponent(p)).join('+to:');
             const iframe = document.getElementById('google-native-map');
             const badge = document.getElementById('map-day-badge');
-            badge.innerText = `Day ${state.currentDay} 全日路線 (${places.length}站)`;
-            iframe.src = `https://maps.google.com/maps?saddr=${saddr}&daddr=${daddr}&dirflg=r&output=embed`;
+            if (badge) badge.innerText = `Day ${state.currentDay} 全日路線 (${places.length}站)`;
+            if (iframe) iframe.src = `https://maps.google.com/maps?saddr=${saddr}&daddr=${daddr}&dirflg=r&output=embed`;
             showToast(`已於地圖畫出 Day ${state.currentDay} 全日路線（再按可返回單點）`);
         }
 
@@ -910,7 +1130,8 @@
 
         function renderAll() {
             const trip = state.trips[state.currentTripId] || DEFAULT_DEMO_TRIP;
-            document.getElementById('header-trip-title').innerText = trip.title;
+            const titleEl = document.getElementById('header-trip-title');
+            if (titleEl) titleEl.innerText = trip.title;
             renderDaySelector(trip);
             renderItineraryView(trip);
             renderShoppingView(trip);
@@ -930,6 +1151,7 @@
             if (!days.includes(state.currentDay)) state.currentDay = days[0];
 
             const bar = document.getElementById('day-selector-bar');
+            if (!bar) return;
             bar.innerHTML = days.map(d => {
                 const active = d === state.currentDay;
                 return `
@@ -967,6 +1189,7 @@
 
         function renderItineraryView(trip) {
             const container = document.getElementById('view-itinerary');
+            if (!container) return;
             const items = (trip.itinerary || []).filter(i => Number(i.day) === Number(state.currentDay));
 
             if (items.length === 0) {
@@ -1101,9 +1324,11 @@
         function renderShoppingView(trip) {
             const list = trip.shopping || [];
             const boughtCount = list.filter(s => s.bought).length;
-            document.getElementById('shopping-badge').innerText = `${boughtCount}/${list.length}`;
+            const badge = document.getElementById('shopping-badge');
+            if (badge) badge.innerText = `${boughtCount}/${list.length}`;
 
             const container = document.getElementById('view-shopping');
+            if (!container) return;
             const addBtnHtml = `
                 <button onclick="openEditShopModal(null)"
                         class="w-full py-3 rounded-2xl border-2 border-dashed border-rose-300/80 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-500/5 text-xs font-bold flex items-center justify-center gap-1.5 transition">
@@ -1155,12 +1380,14 @@
         }
 
         function renderBudgetView(trip) {
+            const container = document.getElementById('view-budget');
+            if (!container) return;
             const itinTotal = (trip.itinerary || []).reduce((sum, i) => sum + (Number(i.budget) || 0), 0);
             const shopTotal = (trip.shopping || []).reduce((sum, s) => sum + (Number(s.budget) || 0), 0);
             const grandLocal = itinTotal + shopTotal;
             const grandHkd = Math.round(grandLocal * (trip.rate || 0.052));
 
-            document.getElementById('view-budget').innerHTML = `
+            container.innerHTML = `
                 <div class="bg-slate-900 dark:bg-oled-card text-white rounded-3xl p-5 border border-transparent dark:border-oled-border shadow-md space-y-4">
                     <div class="text-xs text-slate-400 font-semibold">總預計旅費開支（行程 + 購物手信）</div>
                     <div class="flex items-baseline justify-between">
@@ -1181,34 +1408,147 @@
             `;
         }
 
+        function formatFlightDateTime(dtStr) {
+            if (!dtStr) return '';
+            const d = new Date(dtStr);
+            if (isNaN(d.getTime())) return dtStr;
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const dd = String(d.getDate()).padStart(2, '0');
+            const hh = String(d.getHours()).padStart(2, '0');
+            const min = String(d.getMinutes()).padStart(2, '0');
+            return `${mm}/${dd} ${hh}:${min}`;
+        }
+
+        function getCheckInReminderStatus(departureTimeStr) {
+            if (!departureTimeStr) return null;
+            const dep = new Date(departureTimeStr);
+            if (isNaN(dep.getTime())) return null;
+            const diffHours = (dep.getTime() - Date.now()) / (1000 * 60 * 60);
+            if (diffHours > 0 && diffHours <= 48) {
+                const hrsLeft = Math.max(1, Math.floor(diffHours));
+                return { urgent: true, label: `⏰ 離起飛尚餘 ${hrsLeft} 小時 • 可立即網上預辦登機 (Check-in)！` };
+            }
+            if (diffHours > 48) {
+                const checkInOpen = new Date(dep.getTime() - 48 * 60 * 60 * 1000);
+                return { urgent: false, label: `預辦登機開放時間：${formatFlightDateTime(checkInOpen.toISOString())} (起飛前 48 小時)` };
+            }
+            return null;
+        }
+
         function renderWalletView(trip) {
             const container = document.getElementById('wallet-content');
+            if (!container) return;
             const cards = trip.wallet || [];
+            let hasUrgentCheckIn = false;
+
             if (cards.length === 0) {
-                container.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">此行程尚未設定機票或酒店憑證</div>`;
+                document.getElementById('wallet-alert-dot')?.classList.add('hidden');
+                container.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">此行程尚未設定機票或酒店憑證，點擊右上角「＋ 新增」即可加入</div>`;
                 return;
             }
-            container.innerHTML = cards.map(w => `
-                <div class="bg-white dark:bg-oled-card rounded-2xl p-4 border border-slate-200 dark:border-oled-border space-y-2.5">
-                    <div class="flex items-center gap-2">
-                        <div class="w-8 h-8 rounded-xl ${w.type === 'flight' ? 'bg-blue-500/15 text-blue-600' : 'bg-purple-500/15 text-purple-600'} flex items-center justify-center">
-                            <i class="ph-fill ${w.type === 'flight' ? 'ph-airplane-tilt' : 'ph-buildings'} text-lg"></i>
+
+            container.innerHTML = cards.map((w, idx) => {
+                const reminder = w.type === 'flight' ? getCheckInReminderStatus(w.departureTime) : null;
+                if (reminder && reminder.urgent) hasUrgentCheckIn = true;
+
+                return `
+                    <div class="bg-white dark:bg-oled-card rounded-2xl p-4 border ${reminder && reminder.urgent ? 'border-amber-400 shadow-md' : 'border-slate-200 dark:border-oled-border'} space-y-2.5">
+                        ${reminder ? `
+                            <div class="px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 ${reminder.urgent ? 'bg-amber-500 text-white' : 'bg-blue-500/10 text-blue-700 dark:text-blue-300'}">
+                                <span>${reminder.label}</span>
+                            </div>
+                        ` : ''}
+
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <div class="w-8 h-8 rounded-xl ${w.type === 'flight' ? 'bg-blue-500/15 text-blue-600' : 'bg-purple-500/15 text-purple-600'} flex items-center justify-center shrink-0">
+                                    <i class="ph-fill ${w.type === 'flight' ? 'ph-airplane-tilt' : 'ph-buildings'} text-lg"></i>
+                                </div>
+                                <div class="font-bold text-sm text-slate-900 dark:text-white truncate">${w.title}</div>
+                            </div>
+                            <button onclick="deleteWalletItem(${idx})" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 transition">
+                                <i class="ph-bold ph-trash text-xs"></i>
+                            </button>
                         </div>
-                        <div class="font-bold text-sm text-slate-900 dark:text-white">${w.title}</div>
+
+                        ${(w.departureTime || w.arrivalTime) ? `
+                            <div class="grid grid-cols-2 gap-2 bg-slate-50 dark:bg-oled-bg p-2.5 rounded-xl border border-slate-100 dark:border-oled-border text-xs">
+                                <div>
+                                    <div class="text-[10px] text-slate-400">離境起飛</div>
+                                    <div class="font-black text-slate-800 dark:text-zinc-100">${formatFlightDateTime(w.departureTime) || '--'}</div>
+                                </div>
+                                <div>
+                                    <div class="text-[10px] text-slate-400">入境抵達</div>
+                                    <div class="font-black text-slate-800 dark:text-zinc-100">${formatFlightDateTime(w.arrivalTime) || '--'}</div>
+                                </div>
+                            </div>
+                        ` : ''}
+
+                        <div class="flex items-center justify-between bg-slate-50 dark:bg-oled-bg px-3 py-2 rounded-xl border border-slate-100 dark:border-oled-border">
+                            <span class="text-xs font-bold text-slate-700 dark:text-zinc-200">${w.code}</span>
+                            <button onclick="copyText('${w.code.replace(/'/g, "\\'")}')" class="text-xs font-bold text-blue-600 dark:text-blue-400">複製</button>
+                        </div>
+
+                        ${w.localAddress ? `
+                            <button onclick="closeModal('wallet-modal'); openDriverCard('${w.title.replace(/'/g, "\\'")}', '${w.localAddress.replace(/'/g, "\\'")}')"
+                                    class="w-full py-2.5 rounded-xl bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5">
+                                <i class="ph-fill ph-taxi"></i>
+                                <span>特大字體給司機看</span>
+                            </button>
+                        ` : ''}
                     </div>
-                    <div class="flex items-center justify-between bg-slate-50 dark:bg-oled-bg px-3 py-2 rounded-xl border border-slate-100 dark:border-oled-border">
-                        <span class="text-xs font-bold text-slate-700 dark:text-zinc-200">${w.code}</span>
-                        <button onclick="copyText('${w.code.replace(/'/g, "\\'")}')" class="text-xs font-bold text-blue-600 dark:text-blue-400">複製</button>
-                    </div>
-                    ${w.localAddress ? `
-                        <button onclick="closeModal('wallet-modal'); openDriverCard('${w.title.replace(/'/g, "\\'")}', '${w.localAddress.replace(/'/g, "\\'")}')"
-                                class="w-full py-2.5 rounded-xl bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5">
-                            <i class="ph-fill ph-taxi"></i>
-                            <span>特大字體給司機看</span>
-                        </button>
-                    ` : ''}
-                </div>
-            `).join('');
+                `;
+            }).join('');
+
+            const dot = document.getElementById('wallet-alert-dot');
+            if (dot) dot.classList.toggle('hidden', !hasUrgentCheckIn);
+        }
+
+        function openAddWalletItemModal() {
+            document.getElementById('wallet-input-type').value = 'flight';
+            document.getElementById('wallet-input-title').value = '';
+            document.getElementById('wallet-input-dep').value = '';
+            document.getElementById('wallet-input-arr').value = '';
+            document.getElementById('wallet-input-code').value = '';
+            document.getElementById('wallet-input-addr').value = '';
+            toggleFlightTimeFields();
+            openModal('edit-wallet-modal');
+        }
+
+        function toggleFlightTimeFields() {
+            const isFlight = document.getElementById('wallet-input-type').value === 'flight';
+            document.getElementById('flight-times-box').style.display = isFlight ? 'grid' : 'none';
+        }
+
+        function saveNewWalletItem() {
+            const title = document.getElementById('wallet-input-title').value.trim();
+            if (!title) {
+                showToast("請輸入航班或酒店標題");
+                return;
+            }
+            const trip = state.trips[state.currentTripId];
+            if (!trip.wallet) trip.wallet = [];
+            trip.wallet.push({
+                type: document.getElementById('wallet-input-type').value,
+                title,
+                departureTime: document.getElementById('wallet-input-dep').value,
+                arrivalTime: document.getElementById('wallet-input-arr').value,
+                code: document.getElementById('wallet-input-code').value.trim() || '已確認預訂',
+                localAddress: document.getElementById('wallet-input-addr').value.trim()
+            });
+            saveTrips();
+            closeModal('edit-wallet-modal');
+            renderWalletView(trip);
+            showToast("已新增至旅遊錢包！");
+        }
+
+        function deleteWalletItem(idx) {
+            const trip = state.trips[state.currentTripId];
+            if (!trip || !trip.wallet) return;
+            trip.wallet.splice(idx, 1);
+            saveTrips();
+            renderWalletView(trip);
+            showToast("已移除該憑證");
         }
 
         // =========================================================================
@@ -1300,7 +1640,6 @@
                     if (!colA && !colB) return;
                     if (idx === 0 && (colA.includes('時間') || colA.includes('分類') || colA.toLowerCase() === 'day')) return;
 
-                    // 偵測分段標題 [Day 1] / [購物手信] / [機票酒店]
                     const bracketMatch = colA.match(/^\[(.+)\]$/);
                     if (bracketMatch) {
                         const tag = bracketMatch[1].trim();
@@ -1354,13 +1693,15 @@
                     }
                 });
 
-                // 自動按 Day 由小到大排序（即使不按順序填亦會自動排好）
                 itinerary.sort((a, b) => a.day - b.day);
 
                 const newId = `sheet_${Date.now()}`;
+                const finalTitle = titleInput || `${new Date().getFullYear()} • 雲端行程 (${new Date().toLocaleDateString()})`;
+                const yrMatch = finalTitle.match(/(20\d{2})/);
                 state.trips[newId] = {
                     id: newId,
-                    title: titleInput || `雲端行程 (${new Date().toLocaleDateString()})`,
+                    year: yrMatch ? yrMatch[1] : String(new Date().getFullYear()),
+                    title: finalTitle,
                     rate: 0.052,
                     itineraryCsvUrl: csvUrl,
                     wallet,
@@ -1393,33 +1734,64 @@
         }
 
         // =========================================================================
-        // 7. Tripsy 級「我的旅程大廳」＋ App 內即時增刪改核心邏輯
+        // 7. 旅程典藏館 (Trips Archive) — 年份篩選 + 安全刪除確認視窗 + 即時增刪改
         // =========================================================================
-        function openTripsHub() {
-            renderTripsHubGrid();
+        function extractTripYear(trip) {
+            if (trip.year) return String(trip.year);
+            const match = String(trip.title || '').match(/(20\d{2})/);
+            return match ? match[1] : '2026';
+        }
+
+        function openTripsArchive() {
+            state.archiveYearFilter = 'ALL';
+            renderTripsArchive();
             openModal('trips-hub-modal');
         }
 
-        function renderTripsHubGrid() {
-            const grid = document.getElementById('trips-hub-grid');
-            if (!grid) return;
+        function setArchiveYearFilter(yr) {
+            state.archiveYearFilter = yr;
+            renderTripsArchive();
+        }
 
-            grid.innerHTML = Object.values(state.trips).map(t => {
+        function renderTripsArchive() {
+            const grid = document.getElementById('trips-hub-grid');
+            const yearTabs = document.getElementById('archive-year-tabs');
+            if (!grid || !yearTabs) return;
+
+            const allTrips = Object.values(state.trips);
+            const years = ['ALL', ...new Set(allTrips.map(t => extractTripYear(t))).values()].sort((a, b) => b.localeCompare(a));
+
+            yearTabs.innerHTML = years.map(y => {
+                const active = state.archiveYearFilter === y;
+                const label = y === 'ALL' ? `全部旅程 (${allTrips.length})` : `${y} 年`;
+                return `
+                    <button onclick="setArchiveYearFilter('${y}')"
+                            class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${active ? 'bg-slate-900 dark:bg-white text-white dark:text-black shadow-xs' : 'bg-white dark:bg-oled-card text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-oled-border'}">
+                        ${label}
+                    </button>
+                `;
+            }).join('');
+
+            const filtered = state.archiveYearFilter === 'ALL'
+                ? allTrips
+                : allTrips.filter(t => extractTripYear(t) === state.archiveYearFilter);
+
+            grid.innerHTML = filtered.map(t => {
                 const isCurrent = t.id === state.currentTripId;
+                const yr = extractTripYear(t);
                 const daysCount = Math.max(1, new Set((t.itinerary || []).map(i => Number(i.day))).size);
                 const spotsCount = (t.itinerary || []).length;
                 const totalBudget = (t.itinerary || []).reduce((s, i) => s + (Number(i.budget) || 0), 0)
                                   + (t.shopping || []).reduce((s, i) => s + (Number(i.budget) || 0), 0);
-                const sourceBadge = t.itineraryCsvUrl
-                    ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">Google Sheet 雲端</span>`
-                    : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-500/15 text-blue-600 dark:text-blue-400">本機自由編輯</span>`;
 
                 return `
                     <div onclick="switchTrip('${t.id}'); closeModal('trips-hub-modal')"
                          class="bg-white dark:bg-oled-card rounded-2xl p-4 border-2 transition cursor-pointer flex flex-col justify-between space-y-3 ${isCurrent ? 'border-blue-600 shadow-md' : 'border-slate-200/80 dark:border-oled-border hover:border-blue-400'}">
                         <div class="space-y-2">
                             <div class="flex items-center justify-between gap-2">
-                                ${sourceBadge}
+                                <span class="text-[10px] font-black px-2 py-0.5 rounded-md bg-slate-100 dark:bg-oled-subtle text-slate-700 dark:text-zinc-300">
+                                    #${yr}
+                                </span>
                                 ${isCurrent ? '<span class="text-[10px] font-black text-blue-600 dark:text-blue-400 flex items-center gap-1"><i class="ph-fill ph-check-circle"></i> 檢視中</span>' : ''}
                             </div>
                             <h3 class="font-bold text-sm text-slate-900 dark:text-white leading-snug">${t.title}</h3>
@@ -1438,7 +1810,7 @@
                                 匯出 CSV
                             </button>
                             ${t.id !== 'demo_tokyo_2026' ? `
-                                <button onclick="deleteTrip('${t.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[11px] font-bold hover:bg-rose-500/25 transition">
+                                <button onclick="promptDeleteTrip('${t.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[11px] font-bold hover:bg-rose-500/25 transition">
                                     刪除
                                 </button>
                             ` : '<span class="text-[10px] text-slate-400 px-2">內置範本</span>'}
@@ -1450,10 +1822,12 @@
 
         function createBlankTripPrompt() {
             const newId = `trip_${Date.now()}`;
+            const currentYear = String(new Date().getFullYear());
             const count = Object.keys(state.trips).length + 1;
             state.trips[newId] = {
                 id: newId,
-                title: `2026 • 我的新旅程 #${count}`,
+                year: currentYear,
+                title: `${currentYear} • 我的新旅程 #${count}`,
                 rate: 0.052,
                 itineraryCsvUrl: "",
                 wallet: [],
@@ -1485,27 +1859,40 @@
         function renameTrip(tripId) {
             const trip = state.trips[tripId];
             if (!trip) return;
-            const newTitle = window.prompt ? window.prompt("請輸入新的旅程名稱：", trip.title) : null;
+            const newTitle = window.prompt ? window.prompt("請輸入新的旅程名稱（包含年份如 2026 會自動歸類）：", trip.title) : null;
             if (newTitle && newTitle.trim()) {
                 trip.title = newTitle.trim();
+                const yrMatch = trip.title.match(/(20\d{2})/);
+                if (yrMatch) trip.year = yrMatch[1];
                 saveTrips();
-                renderTripsHubGrid();
+                renderTripsArchive();
                 renderAll();
                 showToast("已更新旅程名稱");
             }
         }
 
-        function deleteTrip(tripId) {
-            if (tripId === 'demo_tokyo_2026') return;
+        function promptDeleteTrip(tripId) {
+            const trip = state.trips[tripId];
+            if (!trip || tripId === 'demo_tokyo_2026') return;
+            state.pendingDeleteTripId = tripId;
+            document.getElementById('confirm-delete-trip-name').innerText = `「${trip.title}」`;
+            openModal('confirm-delete-modal');
+        }
+
+        function executeConfirmedDeleteTrip() {
+            const tripId = state.pendingDeleteTripId;
+            if (!tripId || tripId === 'demo_tokyo_2026') return;
             delete state.trips[tripId];
+            state.pendingDeleteTripId = null;
             if (state.currentTripId === tripId) {
                 state.currentTripId = 'demo_tokyo_2026';
                 state.currentDay = 1;
             }
             saveTrips();
-            renderTripsHubGrid();
+            closeModal('confirm-delete-modal');
+            renderTripsArchive();
             renderAll();
-            showToast("已刪除該旅程");
+            showToast("已安全刪除此旅程");
         }
 
         function exportTripToCsv(tripId) {
@@ -1686,7 +2073,9 @@
         }
 
         function openModal(id) {
-            document.getElementById(id).classList.remove('hidden');
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.remove('hidden');
             if (id === 'share-modal') {
                 const box = document.getElementById('qrcode-box');
                 box.innerHTML = "";
@@ -1701,7 +2090,10 @@
             }
         }
 
-        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.add('hidden');
+        }
 
         function copyShareTripLink() {
             copyText(generateTripShareUrl());
@@ -1728,6 +2120,7 @@
             ['itinerary', 'shopping', 'budget'].forEach(t => {
                 const btn = document.getElementById(`tab-${t}`);
                 const view = document.getElementById(`view-${t}`);
+                if (!btn || !view) return;
                 if (t === tab) {
                     btn.className = "flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-oled-card text-slate-900 dark:text-white shadow-sm transition flex items-center justify-center gap-1.5";
                     view.classList.remove('hidden');
@@ -1736,13 +2129,15 @@
                     view.classList.add('hidden');
                 }
             });
-            document.getElementById('day-selector-bar').style.display = (tab === 'itinerary') ? 'flex' : 'none';
+            const dayBar = document.getElementById('day-selector-bar');
+            if (dayBar) dayBar.style.display = (tab === 'itinerary') ? 'flex' : 'none';
         }
 
         function toggleOfflineMode() {
             state.isOffline = !state.isOffline;
-            document.getElementById('offline-pill').classList.toggle('hidden', !state.isOffline);
-            document.getElementById('drawer-offline-status').innerText = state.isOffline ? '開啟中' : '關閉';
+            document.getElementById('offline-pill')?.classList.toggle('hidden', !state.isOffline);
+            const statusEl = document.getElementById('drawer-offline-status');
+            if (statusEl) statusEl.innerText = state.isOffline ? '開啟中' : '關閉';
             showToast(state.isOffline ? '已開啟離線閱讀模擬' : '已恢復線上狀態');
         }
 
@@ -1764,7 +2159,9 @@
 
         function showToast(msg) {
             const toast = document.getElementById('toast');
-            document.getElementById('toast-msg').innerText = msg;
+            const msgEl = document.getElementById('toast-msg');
+            if (!toast || !msgEl) return;
+            msgEl.innerText = msg;
             toast.classList.remove('opacity-0', 'translate-y-2');
             setTimeout(() => toast.classList.add('opacity-0', 'translate-y-2'), 2600);
         }
@@ -1776,6 +2173,7 @@
             try {
                 applyTheme(state.theme);
                 applyFontSize(state.fontSize);
+                applyCustomLogo();
                 initRealDownloadButton();
                 loadTrips();
                 renderAll();
