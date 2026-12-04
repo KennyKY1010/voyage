@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- VOYAGE v7.0 標準圓角正方形品牌圖示（極簡平面折疊翡翠漸層 V 字 ＋ 簡約流線飛翼） -->
+  <rect width="512" height="512" rx="112" fill="#F9F9FB"/>
+
+  <defs>
+    <!-- 左側俐落折疊 V 臂漸層（深祖母綠至翡翠綠） -->
+    <linearGradient id="voyage-left-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#093C2C"/>
+      <stop offset="100%" stop-color="#14664D"/>
+    </linearGradient>
+
+    <!-- 右側半透明流線單羽飛翼漸層（翡翠青至薄荷綠） -->
+    <linearGradient id="voyage-right-grad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#198265" stop-opacity="0.96"/>
+      <stop offset="58%" stop-color="#3FA689" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#73C4AC" stop-opacity="0.96"/>
+    </linearGradient>
+
+    <!-- 細緻折疊立體投影 -->
+    <filter id="voyage-shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="-2" dy="4" stdDeviation="6" flood-color="#052018" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+
+  <g transform="translate(16, 8)" filter="url(#voyage-shadow)">
+    <!-- 左側 V 臂：修平俐落平面主體 -->
+    <path d="M 120 120
+             C 112 120, 105 125, 105 132
+             L 194 365
+             C 200 380, 218 385, 230 375
+             L 255 330
+             L 168 123
+             C 166 120, 163 120, 155 120
+             Z"
+          fill="url(#voyage-left-grad)"/>
+
+    <!-- 右側主飛翼：由底部折疊轉折處向右上優雅展翼 -->
+    <path d="M 215 371
+             C 219 374, 226 373, 230 365
+             L 325 210
+             C 345 180, 395 155, 452 100
+             C 415 140, 340 215, 305 242
+             C 290 254, 252 288, 233 325
+             Z"
+          fill="url(#voyage-right-grad)"/>
+
+    <!-- 流線單羽層次輔翼 -->
+    <path d="M 235 345
+             C 255 315, 312 260, 395 210
+             C 365 235, 302 288, 275 320
+             Z"
+          fill="url(#voyage-right-grad)" opacity="0.88"/>
+
+    <path d="M 252 322
+             C 275 295, 320 262, 385 240
+             C 355 260, 305 290, 280 310
+             Z"
+          fill="url(#voyage-right-grad)" opacity="0.72"/>
+  </g>
+</svg>
